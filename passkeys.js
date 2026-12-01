@@ -192,6 +192,10 @@
           return post(box.getAttribute('data-submit-url'), fields);
         })
         .then(function (data) {
+          // Prepared 1 December 2026 (owner): a browser in which a passkey was
+          // just ADDED is a browser that holds one, so its sign-in page shows
+          // the passkey first from now on, as after a passkey sign-in.
+          if (mode === 'register') remember();
           if (data.redirect) { window.location.assign(data.redirect); return; }
           say('Passkey added.');
           window.location.reload();
