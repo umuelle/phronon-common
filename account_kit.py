@@ -112,6 +112,16 @@ logger = logging.getLogger(__name__)
 TEMPLATE_DIR = Path(__file__).resolve().parent / "account_templates"
 #: The name the kit's templates are reached under in a tool's environment.
 TEMPLATE_PREFIX = "account_kit"
+
+
+def project_kind(tool_name: str) -> str:
+    """The registry's kind of the project with this display name ("teaching",
+    "hub" or "content"); "teaching" for a name the registry does not know (a
+    test's stand-in tool). The account and Users pages read it for the two
+    places where a content site differs: it has no sessions, and its second
+    role is an author's (1.125.0, owner, 1 December 2026)."""
+    from .registry import TOOLS
+    return next((t.kind for t in TOOLS.values() if t.display_name == tool_name), "teaching")
 #: The tool's own pages the kit renders (see TEMPLATES above).
 LOGIN_TEMPLATE = "backoffice/login.html"
 RESET_TEMPLATE = "backoffice/password_reset.html"
@@ -554,6 +564,8 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         return kit.secure_cookies(*with_request(request))
     page_kit = {
         "tool_name": kit.tool_name,
+        # A content site (registry kind) does not name the suite to its authors.
+        "names_suite": project_kind(kit.tool_name) != "content",
         "back_link_while_must_change": kit.layout.back_link_while_must_change,
         "section_wrapper": kit.layout.section_wrapper,
         "password_tools": kit.layout.password_tools,

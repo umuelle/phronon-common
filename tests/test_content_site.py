@@ -230,3 +230,20 @@ def test_a_further_header_cannot_replace_the_messages_own_or_carry_a_line_break(
     with pytest.raises(ValueError):
         emails._multipart("s", "a@example.org", "b@example.org", "t", "h",
                           headers={"X-Note": "a\r\nBcc: c@example.org"})
+
+
+def test_the_account_pages_know_a_content_site_by_its_name():
+    """The shared Users and Manage account pages differ for a content site in
+    three places (1.125.0): no sessions column, the second role called an
+    author, no sentence naming the suite. They read the registry's kind by the
+    project's display name; a name the registry does not know is a teaching tool."""
+    from phronon_common import account_kit
+    assert account_kit.project_kind("The Ultimate Case Guide") == "content"
+    assert account_kit.project_kind("Phronon") == "hub"
+    assert account_kit.project_kind("Whiteout") == "teaching"
+    assert account_kit.project_kind("A tool of a test") == "teaching"
+    users = (Path(account_kit.__file__).parent / "account_templates" / "users.html").read_text(encoding="utf-8")
+    assert "{% if users_kit.owns_sessions %}<th class=\"col-narrow\">Sessions</th>{% endif %}" in users
+    assert "users_kit.second_role" in users
+    page = (Path(account_kit.__file__).parent / "account_templates" / "account.html").read_text(encoding="utf-8")
+    assert "{% if account_kit.names_suite %} Your other Phronon tools keep their own address.{% endif %}" in page

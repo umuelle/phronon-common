@@ -8,6 +8,33 @@ tool when its pin is deliberately bumped — never implicitly on the next restar
 ## Unreleased
 
 
+## 1.125.0 — 1 December 2026
+
+**A passkey is remembered from the moment it is added** (owner, 1 December
+2026: he added a passkey on a site's new address and still got the password
+form, where every other project showed him the passkey button).
+
+- `passkeys.js`: a successful "Add a passkey" sets the marker
+  `phronon-passkey-signin` in that browser, as a passkey sign-in always did,
+  so the sign-in page shows the passkey first at the next visit. A cancelled
+  prompt or a refused password sets nothing
+  (`tests/test_passkey_marker_when_added.py`, Chromium and WebKit). The row of
+  the marker in every project's cookie table says "after you add a passkey in
+  this browser or sign in with one" (changed in the eleven notices the same day).
+- `account_kit.project_kind(tool_name)`: the registry's kind of a project, by
+  its display name. A content site (kind "content") gets, on the shared pages:
+  the Users page without the "Sessions" column and the sentences about
+  accounts that own sessions; its second role shown as "Author" (stored role
+  unchanged, `users_kit.second_role`); Manage account without the sentence that
+  names the suite (`account_kit.names_suite`). Nothing changes for a teaching
+  tool or the hub.
+- `backoffice-core.css`: the layout of the shared Users page (fields of a card
+  side by side, the select, the small heading, the role badges, the tick-box
+  column, the bulk bar) as rules of no specificity (`:where`), so every
+  project's own rules still win and a project scaffolded without them, as The
+  Ultimate Case Guide was, gets the standard page.
+
+
 ## 1.124.0 — 1 December 2026
 
 **The Ultimate Case Guide is live at its domain** (owner's switch, 1 December

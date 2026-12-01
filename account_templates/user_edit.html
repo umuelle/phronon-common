@@ -31,7 +31,7 @@
     <div class="field">
       <label for="role">Role</label>
       <select id="role" name="role">
-        <option value="educator"{% if person.role != 'admin' %} selected{% endif %}>Educator</option>
+        <option value="educator"{% if person.role != 'admin' %} selected{% endif %}>{{ users_kit.second_role|capitalize }}</option>
         <option value="admin"{% if person.role == 'admin' %} selected{% endif %}>Administrator</option>
       </select>
       {% if person.last_admin %}

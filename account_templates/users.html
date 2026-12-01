@@ -33,7 +33,7 @@
       <div class="field">
         <label for="role">Role</label>
         <select id="role" name="role">
-          <option value="educator"{% if form.role != 'admin' %} selected{% endif %}>Educator</option>
+          <option value="educator"{% if form.role != 'admin' %} selected{% endif %}>{{ users_kit.second_role|capitalize }}</option>
           <option value="admin"{% if form.role == 'admin' %} selected{% endif %}>Administrator</option>
         </select>
       </div>
@@ -57,7 +57,7 @@
       <th>E-mail address</th>
       <th class="col-narrow">Role</th>
       <th class="col-narrow">Status</th>
-      <th class="col-narrow">Sessions</th>
+      {% if users_kit.owns_sessions %}<th class="col-narrow">Sessions</th>{% endif %}
       <th class="col-narrow">Last login</th>
       <th class="col-actions">Actions</th>
     </tr>
@@ -73,12 +73,12 @@
       </td>
       <td class="col-name">{{ u.display_name or '—' }}</td>
       <td>{{ u.email }}</td>
-      <td class="col-narrow"><span class="role-badge role-badge--{{ u.role }}">{{ 'administrator' if u.role == 'admin' else 'educator' }}</span></td>
+      <td class="col-narrow"><span class="role-badge role-badge--{{ u.role }}">{{ 'administrator' if u.role == 'admin' else users_kit.second_role }}</span></td>
       <td class="col-narrow">
         {% if u.is_active %}<span class="state-badge state-badge--open">active</span>
         {% else %}<span class="state-badge state-badge--closed">inactive</span>{% endif %}
       </td>
-      <td class="col-narrow">{{ u.sessions }}</td>
+      {% if users_kit.owns_sessions %}<td class="col-narrow">{{ u.sessions }}</td>{% endif %}
       <td class="col-narrow">{{ u.last_login_at.strftime('%Y-%m-%d') if u.last_login_at else 'never' }}</td>
       <td class="col-actions">
         <div class="row-actions">
@@ -105,7 +105,7 @@
           <form method="post" action="/backoffice/users/{{ u.id }}/deactivate">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
             <button type="submit" class="btn btn-sm btn-secondary"
-                    {% if users_kit.confirm_submit %}data-confirm-submit{% else %}data-confirm{% endif %}="Deactivate {{ u.display_name or u.email }}? Nobody can sign in with this account until it is activated again. Its sessions stay.">Deactivate</button>
+                    {% if users_kit.confirm_submit %}data-confirm-submit{% else %}data-confirm{% endif %}="Deactivate {{ u.display_name or u.email }}? Nobody can sign in with this account until it is activated again.{% if users_kit.owns_sessions %} Its sessions stay.{% endif %}">Deactivate</button>
           </form>
           {% endif %}
           {% else %}
@@ -128,8 +128,8 @@
     {% endfor %}
   </tbody>
 </table></div>
-<p class="hint">An account that owns sessions cannot be deleted. Deactivate it instead: nobody can sign
-  in with it, and its sessions stay.</p>
+{% if users_kit.owns_sessions %}<p class="hint">An account that owns sessions cannot be deleted. Deactivate it instead: nobody can sign
+  in with it, and its sessions stay.</p>{% endif %}
 
 <div class="bulk-bar" id="users-bulk-bar" hidden>
   <span class="bulk-bar__count"><span id="users-bulk-count">0</span> selected</span>

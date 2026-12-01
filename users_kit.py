@@ -309,6 +309,10 @@ def build_users_router(users: UsersKit) -> APIRouter:
             "tool_name": kit.tool_name, "invite_hours": users.invite_hours,
             "reset_hours": kit.reset_token_hours,
             "confirm_submit": users.confirm_attribute == "data-confirm-submit",
+            # A content site has no sessions, and calls its second role an
+            # author (the stored role stays "educator").
+            "owns_sessions": account_kit.project_kind(kit.tool_name) != "content",
+            "second_role": "author" if account_kit.project_kind(kit.tool_name) == "content" else "educator",
             "extra_scripts": users.extra_scripts})
         return kit.render(request, account_kit.template(name), context,
                           status_code=status_code, csrf_for=me, preauth=False)

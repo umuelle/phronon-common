@@ -49,7 +49,7 @@
              value="{{ account.email }}" autocomplete="email" required>
       <span class="hint">This is what you sign in with, and where a password reset is
         sent. We will mail the new address a link — nothing changes until you open
-        it. Your other Phronon tools keep their own address.</span>
+        it.{% if account_kit.names_suite %} Your other Phronon tools keep their own address.{% endif %}</span>
     </div>
     <div class="field">
       <label for="email_current_password">Confirm with your password</label>

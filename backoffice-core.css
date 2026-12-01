@@ -1056,3 +1056,28 @@ input.bo-switch.bo-switch[type="checkbox"]:disabled { opacity: .5; cursor: not-a
   .bo-content input[type="checkbox"]:not(.bo-switch) { -webkit-appearance: auto; appearance: auto; }
   .bo-content input[type="checkbox"]:not(.bo-switch)::before { content: none; }
 }
+
+
+/* ── The shared Users page: its layout, for a project whose own sheet has none ──
+   (1.125.0, 1 December 2026). The page is phronon_common/account_templates/
+   users.html; until now every project's own sheet held these rules, and a
+   project scaffolded without them (The Ultimate Case Guide) showed three
+   narrow fields, a bare select and a large "All users". They stand here with
+   NO specificity (:where), although this sheet loads last: any rule of a
+   project's own sheet for the same element still wins, so nothing moves in a
+   project that has them. */
+:where(.bo-form-card .field-row .field) { flex: 1 1 14rem; }
+:where(.bo-form-card .field label) { display: block; font-size: .85rem; font-weight: 600; margin-bottom: .3rem; }
+:where(.bo-form-card .field select) { display: block; width: 100%; padding: .5rem .6rem; font: inherit; }
+:where(.section-heading) { font-size: 1rem; font-weight: 700; margin: 1.5rem 0 .75rem; }
+:where(.role-badge--admin)    { background: #f0f4fb; color: var(--bo-primary, #0F1B2D); }
+:where(.role-badge--educator) { background: #f0faf4; color: var(--bo-success, #276749); }
+:where(.col-check) { width: 2.5rem; }
+:where(.col-check input[type="checkbox"]) { cursor: pointer; accent-color: var(--bo-primary, #0F1B2D); }
+:where(.bulk-bar) {
+  position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: .75rem; padding: .65rem 1.1rem;
+  background: var(--bo-primary, #0F1B2D); color: #fff; border-radius: var(--radius, 8px);
+  box-shadow: 0 4px 18px rgba(0,0,0,.22); z-index: 200; flex-wrap: wrap; max-width: calc(100vw - 2rem);
+}
+:where(.bulk-deselect) { background: none; border: none; color: rgba(255,255,255,.75); font-size: .8rem; cursor: pointer; padding: 0 .25rem; }
