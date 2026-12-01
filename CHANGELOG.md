@@ -7,6 +7,9 @@ tool when its pin is deliberately bumped — never implicitly on the next restar
 
 ## Unreleased
 
+
+## 1.123.0 — 1 December 2026
+
 **A content site joins the fleet** (owner, 1 December 2026): The Ultimate Case
 Guide, the companion site of a book, with pages, a blog, a newsletter and a
 back office for its two authors, and without sessions or participants. Nothing
