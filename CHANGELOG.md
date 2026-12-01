@@ -23,6 +23,22 @@ educator backoffices"). The hub's dashboard links each session to
   all land on it. A temporary password and the two-factor enrolment still come
   first.
 
+**The fleet's report page in `pdf-report.js`** (owner, 1 December 2026, TO DO
+FL-165: every PDF the tools make gets a cover with its homepage's look, the
+same headings, footer and page numbers, and A4 portrait).
+
+- `PhrononPdf.report({ frame: true })`: A4 portrait, 16 mm at the sides and the
+  top, the bottom 18 mm for the footer.
+- `r.cover(o)`: the page in `o.ground`, `o.art(box)` for the tool's own picture
+  (the same box in every report), then the same title block: `o.tool`,
+  `o.kind`, a rule, `o.lines`, `o.note`, and the site line (`o.siteLine` for a
+  report in another language; `o.width` keeps the text off a full-page picture).
+- `r.heading(t, o)`: a section's title (level 1) or a heading with a rule.
+- `r.footer(o)`: a rule, the tool's line and the page as "3 / 12" on every page
+  after the cover (`to: -1` leaves a back cover out), `o.note` above them.
+- Nothing a report uses today changes: without `frame` a report is laid out as
+  before, so each tool moves onto the frame with its own deploy.
+
 ## 1.128.1 — 3 December 2026
 
 1.128.0 was published on the server and never activated: its matrix stopped on the

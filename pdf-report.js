@@ -19,6 +19,12 @@
  *   PhrononPdf.revealPanels(selector)  show hidden tab panels; returns restore()
  *   PhrononPdf.report(options)         a report: the page cursor and its writers
  *
+ * THE FLEET'S PAGE (owner, 1 December 2026). report({ frame: true }) is A4
+ * portrait with 16 mm at the sides and the top and the bottom 18 mm kept for
+ * the footer; r.cover, r.heading and r.footer give every report the same
+ * title block, headings and page numbers. A report still draws its own cover
+ * picture and its own content. Without `frame` a report is laid out as before.
+ *
  * A report (all lengths in mm):
  *   r.doc            the jsPDF document, for a tool's own drawing (covers)
  *   r.W, r.H         page width and height
@@ -34,6 +40,11 @@
  *   r.dom(el, o)         page markup via html2canvas, then r.image (a Promise)
  *   r.table(el, o)       an HTML table as text columns
  *   r.eachPage(fn, o)    fn(doc, page, total) on pages o.from..o.to, after the build
+ *   r.cover(o)           the fleet's cover: the tool's ground and picture, then
+ *                        the same title block in every report (a Promise)
+ *   r.heading(t, o)      a section title (o.level 1) or a heading with a rule (2)
+ *   r.footer(o)          after the build: the rule, the tool's line and "3 / 12"
+ *                        on every page but the cover
  *   r.save(filename)
  *
  * CHARACTERS. The fonts jsPDF carries are WinAnsi: Latin-1 plus a few
@@ -152,9 +163,16 @@
   }
 
   /* options: orientation 'portrait' | 'landscape', margin (mm), bottom (mm:
-   * nothing is written below H - bottom; default the margin), compress. */
+   * nothing is written below H - bottom; default the margin), compress.
+   * frame: true is the fleet's page and sets the first three. */
+  var FRAME = { orientation: 'portrait', margin: 16, bottom: 18 };
+
   function report(options) {
     options = options || {};
+    if (options.frame) {
+      options = { orientation: FRAME.orientation, margin: FRAME.margin, bottom: FRAME.bottom,
+                  compress: options.compress };
+    }
     var doc = new global.jspdf.jsPDF({
       orientation: options.orientation || 'portrait', unit: 'mm', format: 'a4',
       compress: !!options.compress,
@@ -353,6 +371,94 @@
         fn(doc, p, total);
       }
       return r;
+    };
+
+    /* The cover, on the page the cursor is on (the first). The whole page in
+     * o.ground ([r, g, b]; white), then o.art(box): the tool's own picture,
+     * drawn into box {x, y, w, h} (the usable width, 30 to 126 mm down); it
+     * may return a Promise. Under it the same block in every report: o.tool
+     * (26 pt bold), o.kind (15 pt), a short rule, o.lines (11 pt, wrapped),
+     * and at the foot o.note (small) and o.site with "part of Phronon"
+     * (o.siteLine is that whole line, for a report in another language).
+     * o.ink and o.soft colour the title and the rest (20 and 90; a dark
+     * ground passes light ones); o.width keeps the lines and the note in a
+     * narrower column (the usable width), off a picture that fills the page. A picture that fails leaves the cover
+     * without it. Resolves r; the caller starts the next page. */
+    r.cover = function (o) {
+      o = o || {};
+      var ink = o.ink == null ? 20 : o.ink;
+      var soft = o.soft == null ? 90 : o.soft;
+      if (o.ground) {
+        var g = rgb(o.ground);
+        doc.setFillColor(g[0], g[1], g[2]);
+        doc.rect(0, 0, r.W, r.H, 'F');
+      }
+      var column = o.width || r.usable;
+      var box = { x: r.margin, y: 30, w: r.usable, h: 96 };
+      var drawn;
+      try { drawn = o.art ? o.art(box) : null; } catch (e) { drawn = null; }
+      return Promise.resolve(drawn).then(null, function () { return null; }).then(function () {
+        var y = 150;
+        r.text(o.tool || '', r.margin, y, { size: 26, bold: true, color: ink });
+        if (o.kind) r.text(o.kind, r.margin, y + 11, { size: 15, bold: true, color: soft });
+        var c = rgb(soft);
+        doc.setDrawColor(c[0], c[1], c[2]);
+        doc.setLineWidth(0.25);
+        doc.line(r.margin, y + 18, r.margin + 62, y + 18);
+        var ly = y + 29;
+        (o.lines || []).forEach(function (line) {
+          if (!line) return;
+          ly += r.text(line, r.margin, ly, { size: 11, color: soft, maxW: column, lineFactor: 0.5 }) + 0.5;
+        });
+        if (o.note) r.text(o.note, r.margin, r.H - 27, { size: 8.5, color: soft, maxW: column });
+        r.text(o.siteLine || (o.site ? o.site + '  \u00b7  ' : '') + 'part of Phronon  \u00b7  phronon.org',
+               r.margin, r.H - 19, { size: 9, color: soft });
+        r.y = r.margin;
+        return r;
+      });
+    };
+
+    /* A heading at the cursor. o.level 1: a section's title, 17 pt bold.
+     * Level 2 (the default): 12.5 pt bold with a rule under it (o.rule false
+     * leaves the rule out). o.room: the mm that must still fit under the
+     * cursor, or the heading starts a page (16; a title 24). */
+    r.heading = function (t, o) {
+      o = o || {};
+      var title = o.level === 1;
+      var font = { size: title ? 17 : 12.5, bold: true, color: o.color == null ? 20 : o.color };
+      var lineH = title ? 7.5 : 6;
+      r.room(o.room || (title ? 24 : 16));
+      r.font(font);
+      r.y += title ? 5 : 0;
+      doc.splitTextToSize(safe(t), r.usable).forEach(function (line) {
+        doc.text(line, r.margin, r.y);
+        r.y += lineH;
+      });
+      if (!title && o.rule !== false) {
+        doc.setDrawColor(210);
+        doc.setLineWidth(0.2);
+        doc.line(r.margin, r.y - 3.5, r.margin + r.usable, r.y - 3.5);
+        r.y += 1;
+      }
+      r.y += o.after || 0;
+      return r;
+    };
+
+    /* After the build: the same footer on every page from o.from (2: the
+     * cover has none) to o.to (the last; -1 leaves a back cover out). A rule,
+     * o.left (the tool's line) and the page as "3 / 12", the cover counted;
+     * o.note is a line above them (Whiteout's reading aid for its scores). */
+    r.footer = function (o) {
+      o = o || {};
+      return r.eachPage(function (d, p, total) {
+        d.setDrawColor(215);
+        d.setLineWidth(0.2);
+        d.line(r.margin, r.H - 13, r.W - r.margin, r.H - 13);
+        if (o.note) r.text(o.note, r.margin, r.H - 9, { size: 7.5, color: 130 });
+        var base = o.note ? r.H - 5.5 : r.H - 8;
+        if (o.left) r.text(o.left, r.margin, base, { size: 7.5, color: 130 });
+        r.text(p + ' / ' + total, r.W - r.margin, base, { size: 7.5, color: 130, align: 'right' });
+      }, { from: o.from || 2, to: o.to });
     };
 
     r.save = function (filename) {

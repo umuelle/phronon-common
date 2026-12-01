@@ -176,6 +176,51 @@ window.__probe = (async function () {
   out.seen = seen;
   var bytes = r.doc.output();
   out.head = bytes.slice(0, 5);
+
+  // The fleet's page (1 December 2026): the frame, the cover's title block,
+  // the two headings and the footer. What is written, on which page, where.
+  var f = P.report({ frame: true, orientation: 'landscape', margin: 3 });
+  out.frame = [f.W, f.H, f.margin, f.bottom, f.usable];
+  var wrote = [];
+  var fText = f.doc.text.bind(f.doc);
+  f.doc.text = function (t, x, y) {
+    (Array.isArray(t) ? t : [t]).forEach(function (line) {
+      wrote.push([f.doc.getCurrentPageInfo().pageNumber, String(line), Math.round(x * 10) / 10, Math.round(y * 10) / 10]);
+    });
+    return fText.apply(null, arguments);
+  };
+  var artBox = null;
+  await f.cover({ ground: [31, 58, 51], ink: [244, 239, 226], soft: [200, 205, 195],
+                  art: function (box) { artBox = box; return Promise.reject(new Error('no picture')); },
+                  tool: 'Peak Season', kind: 'Debrief', lines: ['Session BRW1 \u2192 six hotels', '', 'Six seasons'],
+                  note: 'Group results only.', site: 'peak-season.org' });
+  out.artBox = artBox;
+  out.coverY = f.y;
+  out.bareCover = (await P.report({ frame: true }).cover({ tool: 'Bare' })) ? true : false;
+  f.page();
+  var y0 = f.y;
+  f.heading('The valley', { level: 1 });
+  out.titleAdvance = f.y - y0;
+  y0 = f.y;
+  f.heading('What the guests wrote');
+  out.headingAdvance = f.y - y0;
+  f.y = f.H - f.bottom - 5;
+  f.heading('A heading at the foot of a page');
+  out.headingBroke = f.doc.getNumberOfPages();
+  f.page();
+  f.footer({ left: 'Peak Season  \u00b7  peak-season.org  \u00b7  part of Phronon', note: 'A reading aid.' });
+  var plain = P.report({ frame: true });
+  plain.page(); plain.page();
+  var plainWrote = [];
+  var pText = plain.doc.text.bind(plain.doc);
+  plain.doc.text = function (t, x, y) {
+    plainWrote.push([plain.doc.getCurrentPageInfo().pageNumber, String(t), Math.round(y * 10) / 10]);
+    return pText.apply(null, arguments);
+  };
+  plain.footer({ left: 'Tool', to: -1 });
+  out.plainFooter = plainWrote;
+  out.wrote = wrote;
+  out.framePages = f.doc.getNumberOfPages();
   out.violations = window.__violations;
   return out;
 })().catch(function (e) { return { error: String(e && e.stack || e) }; });
@@ -318,6 +363,39 @@ def _check(report: dict) -> None:
         n = r["pages"]
         assert r["numbered"] == [f"{p}/{n}" for p in range(2, n + 1)], key
         assert r["allButLast"] == list(range(2, n)), key
+
+        # The fleet's page: portrait with 16 mm round and 18 mm for the footer,
+        # whatever else the caller asked for.
+        assert r["frame"] == [210, 297, 16, 18, 178], (key, r["frame"])
+        wrote = r["wrote"]
+        cover = {text: (x, y) for page, text, x, y in wrote if page == 1}
+        # The cover: the tool's picture gets the same box in every report, and
+        # one that fails costs the picture only. The title block stands at the
+        # same places; an empty line is left out; the arrow is made safe.
+        assert r["artBox"] == {"x": 16, "y": 30, "w": 178, "h": 96}, (key, r["artBox"])
+        assert cover["Peak Season"] == (16, 150) and cover["Debrief"] == (16, 161), (key, cover)
+        assert cover["Session BRW1 -> six hotels"] == (16, 179), (key, cover)
+        assert cover["Six seasons"][1] > 179 and "" not in cover, (key, cover)
+        assert cover["Group results only."] == (16, 270), (key, cover)
+        assert cover["peak-season.org  ·  part of Phronon  ·  phronon.org"] == (16, 278), (key, cover)
+        assert r["coverY"] == 16 and r["bareCover"] is True, key
+        # Headings: a title is taller than a heading with its rule, and a
+        # heading that no longer fits starts a page.
+        assert r["titleAdvance"] == 12.5 and r["headingAdvance"] == 7, (key, r["titleAdvance"], r["headingAdvance"])
+        assert r["headingBroke"] == 3, (key, r["headingBroke"])
+        # The footer: on every page but the cover, the note above the tool's
+        # line, the page as "3 / 4" at the right margin.
+        n = r["framePages"]
+        assert n == 4, (key, n)
+        for page in range(2, n + 1):
+            foot = {text: (x, y) for pg, text, x, y in wrote if pg == page and y > 297 - 18}
+            assert foot.get("A reading aid.") == (16, 288), (key, page, foot)
+            assert foot.get("Peak Season  ·  peak-season.org  ·  part of Phronon") == (16, 291.5), (key, page, foot)
+            assert foot.get(f"{page} / {n}") == (194, 291.5), (key, page, foot)
+        assert not [w for w in wrote if w[0] == 1 and " / " in w[1]], (key, "the cover is numbered")
+        # Without a note the line sits a little higher, and `to: -1` leaves a
+        # back cover alone.
+        assert r["plainFooter"] == [[2, "Tool", 289], [2, "2 / 3", 289]], (key, r["plainFooter"])
 
 
 def test_the_pdf_builder_in_real_browsers():
