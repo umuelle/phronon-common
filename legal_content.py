@@ -69,6 +69,15 @@ OPTIONAL = {
     "contact_email": str,    # default info@<domain>
     "is_hub": bool,          # default False
     "name_suite": bool,      # default True; Decision Room says False
+    # A site without sessions or participants (the registry's "content" kind,
+    # 1 December 2026) says False: the pages leave out what is said to and
+    # about participants and educators. Default True.
+    "has_participants": bool,
+    # Such a site's own terms: {language: reviewed HTML} for what it offers
+    # and how it may be used, in place of the teaching tools' sections (not an
+    # assessment instrument, acceptable use, educator responsibilities,
+    # accounts). Scope, liability, changes and governing law stay shared.
+    "terms_body": dict,
 }
 COOKIE_AUDIENCES = {"participants", "backoffice", "all"}
 
@@ -119,6 +128,17 @@ def check_config(raw: dict, tool_key: str) -> list[str]:
             out.append(f"{field!r} has no German text, and the tool serves German")
         if any(not isinstance(v, str) for v in texts.values()):
             out.append(f"{field!r} must map languages to text")
+    if "terms_body" in raw:
+        body = raw["terms_body"]
+        if set(body) - LANGUAGES or not isinstance(body.get("en"), str) or not body["en"].strip() \
+                or any(not isinstance(v, str) for v in body.values()):
+            out.append("'terms_body' must map languages to text, English always")
+        if raw.get("has_participants", True):
+            out.append("'terms_body' replaces the teaching tools' sections: it needs "
+                       "'has_participants': false beside it")
+    if not raw.get("has_participants", True) and "de" in langs:
+        out.append("'has_participants': false is written for English notices only so far: "
+                   "the German pages still speak of educators and participants")
     out += _check_cookies(raw["cookies"], "cookies")
     if "de" in langs:
         if "cookies_de" not in raw:
@@ -154,6 +174,7 @@ def finish(raw: dict) -> dict:
     cfg.pop("schema_version")
     cfg.setdefault("contact_email", f"info@{cfg['domain']}")
     cfg.setdefault("is_hub", False)
+    cfg.setdefault("has_participants", True)
     for k, v in FLEET_DEFAULTS.items():
         cfg.setdefault(k, v)
     return cfg

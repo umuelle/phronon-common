@@ -39,6 +39,17 @@ deletion link, are processed for rate-limiting; they are held in memory only,
 for at most an hour, and never written to the database.</p>
 
 {# See the German note above: educators, not participants; ships with v1.13.15. #}
+{% if not cfg.has_participants %}
+{# A site without sessions or participants (legal_content: has_participants). #}
+<p><strong>Administrative audit trail.</strong> If you hold an account for this
+site's back office, we record security-relevant actions — successful and failed
+sign-ins, password changes and resets, creating, changing and deleting accounts,
+and the changes made to the site's content and data — each with the time, the
+account's e-mail address and the IP address. The basis is our legitimate
+interest (Art. 6(1)(f) GDPR) in being able to reconstruct unauthorised access
+to an account. These entries are deleted after <strong>12 months</strong>.
+Visitors and subscribers are not affected.</p>
+{% else %}
 <p><strong>Administrative audit trail.</strong> If you use an educator account,
 we record security-relevant actions — successful and failed sign-ins, password
 changes and resets, creating, changing and deleting accounts, and deleting or
@@ -46,4 +57,5 @@ anonymising session data — each with the time, the account's e-mail address an
 the IP address. The basis is our legitimate interest (Art. 6(1)(f) GDPR) in
 being able to reconstruct unauthorised access to an account. These entries are
 deleted after <strong>12 months</strong>. Participants are not affected.</p>
+{% endif %}
 {% endif %}

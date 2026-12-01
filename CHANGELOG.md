@@ -7,6 +7,37 @@ tool when its pin is deliberately bumped — never implicitly on the next restar
 
 ## Unreleased
 
+**A content site joins the fleet** (owner, 1 December 2026): The Ultimate Case
+Guide, the companion site of a book, with pages, a blog, a newsletter and a
+back office for its two authors, and without sessions or participants. Nothing
+its visitors and subscribers see names the suite. Every addition is a
+parameter whose default keeps the ten running tools as they are.
+
+- `registry`: `ToolIdentity.kind`, one of `KINDS` ("teaching", the default;
+  "hub"; "content"). `TEACHING_TOOLS` is derived from it (it was "everything
+  but the hub"), so the classroom gates pass over a content site as they pass
+  over the hub. `display_names()` lists every brand but the hub's, the content
+  site's included. New entry `caseguide` (port 8012, ultimatecaseguide.org).
+- `emails`: `branded_html(..., suite_line=True, header_background=...)`; the
+  seven account mails (`*_bodies`, `send_*`, `build_password_reset_message`)
+  take `suite_line` and leave the closing "Part of Phronon" line out of the
+  plain text and the HTML when it is False; `list_unsubscribe_headers(url)`
+  and `_multipart(..., headers=)` for a mailing-list mail's one-click
+  unsubscribe (RFC 8058).
+- `legal_content` / `legal_templates`: optional notice fields
+  `has_participants` (default true) and `terms_body`. With
+  `has_participants: false` the pages leave out what is said to and about
+  participants and educators (the controller split, the terms' classroom
+  sections, the audit paragraph's wording), and `terms_body` is the site's own
+  terms between the shared scope and liability clauses. English notices only
+  so far. `legal.css` no longer names the package in its comment (it is served
+  to every visitor).
+- `audit.ACTIONS`: `post_created`, `post_edited`, `post_published`,
+  `post_unpublished`, `post_deleted`, `post_send_requested`,
+  `subscriber_edited`, `subscriber_deleted`, `question_handled`,
+  `question_deleted`.
+- Tests: `tests/test_content_site.py`.
+
 
 ## 1.122.0 — 25 November 2026
 

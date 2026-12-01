@@ -17,8 +17,8 @@
     consent banner is required.
     {%- if 'de' in cfg.languages %} Also available in
     <a href="/de/cookies">German</a>.{% endif %}</li>
-  <li><a href="/terms">Terms of Use</a> — permitted use, educator
-    responsibilities, liability, governing law.</li>
+  <li><a href="/terms">Terms of Use</a> — permitted use,
+    {%- if cfg.has_participants %} educator responsibilities,{% endif %} liability, governing law.</li>
   <li><a href="/accessibility">Accessibility</a> — our voluntary
     accessibility commitment and known gaps.</li>
 </ul>

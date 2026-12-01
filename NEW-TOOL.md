@@ -206,6 +206,22 @@ the story, this is the list to work from.
     pass that ran on the server), its block in `OPERATIONS_REFERENCE.md`, and
     `server-ops/nginx_mirror_check.py --write`.
 
+## A project that is not a teaching tool (owner, 1 December 2026)
+
+The registry's `kind` says what a project is: "teaching" (the default), "hub",
+or "content", a site of pages, posts and a newsletter with a back office for
+its authors (The Ultimate Case Guide is the first). A content site is
+scaffolded, deployed, monitored and gated like every project, and the
+classroom gates pass over it as they pass over the hub, because they read
+`registry.TEACHING_TOOLS`: its `ops/tool.json` carries no retention contract,
+participant policy, share card or mutation targets, and its browser journey is
+the account holder's alone. What it still owes: the audit scan (its
+`data_tables`), a retention pass with the heartbeat, `/accessibility`, its own
+notice. If its readers are not to be told of the suite, its notice says
+`"name_suite": false` and `"has_participants": false` with its own
+`terms_body`, its mails pass `suite_line=False`, its pages end with its own
+footer, and it gets no hub card.
+
 ## Settings, switches and headings (owner, 25 November 2026)
 
 A setting that is on or off is a switch, in every backoffice; `server-ops/fleet_switch_check.py`

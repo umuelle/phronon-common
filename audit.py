@@ -126,6 +126,12 @@ ACTIONS = (
     "message_hidden", "message_shown", "class_messages_off", "class_messages_on",
     # Data leaving the tool.
     "data_exported",
+    # A content site's backoffice (the registry's "content" kind, 1 December
+    # 2026): its posts, its newsletter subscribers and its readers' questions.
+    "post_created", "post_edited", "post_published", "post_unpublished",
+    "post_deleted", "post_send_requested",
+    "subscriber_edited", "subscriber_deleted",
+    "question_handled", "question_deleted",
 )
 
 #: A name one tool wrote for an event the vocabulary names otherwise, and the

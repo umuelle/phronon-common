@@ -10,15 +10,19 @@ Harmonization O1 — branded HTML + plain-text multipart, June 14, 2026.
 import html as _html
 import logging
 import os
+import re
 import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from typing import Mapping, Optional
 
 # How long a confirm-your-new-address link lives, in hours. The policy is
 # account.py's; the mail states it, so it reads the same number.
 from .account import EMAIL_CHANGE_HOURS  # noqa: F401 (re-exported)
 
 logger = logging.getLogger(__name__)
+
+_HEX_COLOUR = re.compile(r"#[0-9A-Fa-f]{6}")
 
 
 def recipient_domain(address: object) -> str:
@@ -60,8 +64,14 @@ def recipient_domain(address: object) -> str:
     return "@" + domain if domain else "(no address)"
 
 
+#: The header band's colour in the fleet's mails.
+HEADER_BACKGROUND = "#0F1B2D"
+
+
 def branded_html(tool_name: str, inner_html: str, card_width: int = 520,
-                 subtitle: str = "", footer_note: str = "") -> str:
+                 subtitle: str = "", footer_note: str = "", *,
+                 suite_line: bool = True,
+                 header_background: str = HEADER_BACKGROUND) -> str:
     """Wrap `inner_html` in the fleet's e-mail shell: navy header carrying the
     tool's name, white card, Phronon footer.
 
@@ -90,9 +100,27 @@ def branded_html(tool_name: str, inner_html: str, card_width: int = 520,
     is why "shared shell" and "each project's own look" are not in tension.
     `card_width` widens the card for mails that carry a table; 520 suits prose.
 
+    `suite_line=False` leaves out the closing "Part of Phronon" line, for a
+    site whose readers are not told of the suite (the registry's "content"
+    kind; owner, 1 December 2026); its `footer_note` then closes the mail.
+    `header_background` is the band behind the name, a `#rrggbb` colour: such
+    a site's mails carry its own.
+
     Inline styles and tables, not CSS: mail clients strip <style> blocks, and
     Outlook needs the table scaffolding.
     """
+    if not _HEX_COLOUR.fullmatch(header_background):
+        raise ValueError(f"header_background must be a #rrggbb colour, not {header_background!r}")
+    closing = ('Part of <a href="https://phronon.org" style="color:#888888;">Phronon</a>'
+               ' — online tools for practical judgment') if suite_line else ''
+    if not (closing or footer_note):
+        footer_row = ''
+    else:
+        footer_row = (
+            '<tr><td style="padding:18px 28px;border-top:1px solid #e3e6ea;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#888888;text-align:center;">'
+            + (f'<div style="margin:0{" 0 10px" if closing else ""};line-height:1.5;">{footer_note}</div>'
+               if footer_note else '')
+            + closing + '</td></tr>')
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"></head>'
@@ -101,7 +129,7 @@ def branded_html(tool_name: str, inner_html: str, card_width: int = 520,
         'style="background:#f4f5f7;padding:24px 0;"><tr><td align="center">'
         '<table role="presentation" cellpadding="0" cellspacing="0" '
         f'style="width:100%;max-width:{card_width}px;background:#ffffff;border:1px solid #e3e6ea;border-radius:8px;overflow:hidden;">'
-        '<tr><td style="background:#0F1B2D;padding:20px 28px;">'
+        f'<tr><td style="background:{header_background};padding:20px 28px;">'
         f'<span style="font-family:Georgia,\'Times New Roman\',serif;font-size:18px;font-weight:600;color:#ffffff;">{tool_name}</span>'
         + (f'<div style="font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;'
            f'font-size:13px;color:#b4cde1;margin-top:6px;">{subtitle}</div>' if subtitle else '')
@@ -109,14 +137,24 @@ def branded_html(tool_name: str, inner_html: str, card_width: int = 520,
         '<tr><td style="padding:28px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55;color:#222222;">'
         f'{inner_html}'
         '</td></tr>'
-        '<tr><td style="padding:18px 28px;border-top:1px solid #e3e6ea;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#888888;text-align:center;">'
-        + (f'<div style="margin:0 0 10px;line-height:1.5;">{footer_note}</div>' if footer_note else '')
-        + 'Part of <a href="https://phronon.org" style="color:#888888;">Phronon</a> — online tools for practical judgment'
-        '</td></tr></table></td></tr></table></body></html>'
+        + footer_row
+        + '</table></td></tr></table></body></html>'
     )
 
 
-def password_reset_bodies(tool_name: str, reset_url: str, hours: str = "2") -> tuple[str, str]:
+#: The plain-text closing line of the fleet's mails, under the tool's name.
+SUITE_TEXT = "Part of Phronon · https://phronon.org"
+
+
+def _suite_text(suite_line: bool) -> str:
+    """The closing line, or nothing for a site whose readers are not told of
+    the suite (`suite_line=False`, as in `branded_html`). Every account mail
+    below takes the same switch, for the plain text and the HTML together."""
+    return SUITE_TEXT if suite_line else ""
+
+
+def password_reset_bodies(tool_name: str, reset_url: str, hours: str = "2", *,
+        suite_line: bool = True) -> tuple[str, str]:
     """Return (plain_text, html) for a branded password-reset email."""
     text = (
         "Hello,\n\n"
@@ -126,7 +164,7 @@ def password_reset_bodies(tool_name: str, reset_url: str, hours: str = "2") -> t
         "If you did not request this, you can safely ignore this email — "
         "your password will not change.\n\n"
         f"— {tool_name}\n"
-        "Part of Phronon · https://phronon.org"
+        + _suite_text(suite_line)
     )
     html = branded_html(tool_name, (
         '<p style="margin:0 0 16px;">Hello,</p>'
@@ -138,17 +176,18 @@ def password_reset_bodies(tool_name: str, reset_url: str, hours: str = "2") -> t
         'If the button does not work, paste this URL into your browser:<br>'
         f'<a href="{reset_url}" style="color:#0F1B2D;word-break:break-all;">{reset_url}</a></p>'
         '<p style="margin:0;color:#555555;font-size:13px;">If you did not request this, you can safely ignore this email — your password will not change.</p>'
-    ))
+    ), suite_line=suite_line)
     return text, html
 
 
 def build_password_reset_message(tool_name: str, sender: str, to_email: str,
                                  reset_url: str, hours: str = "2",
-                                 subject_prefix: str = "") -> MIMEMultipart:
+                                 subject_prefix: str = "", *,
+        suite_line: bool = True) -> MIMEMultipart:
     # subject_prefix exists for the test samples ("[TEST] "), so a sample in
     # the inbox can never be mistaken for a real reset. Production callers
     # leave it empty.
-    text, html = password_reset_bodies(tool_name, reset_url, hours)
+    text, html = password_reset_bodies(tool_name, reset_url, hours, suite_line=suite_line)
     msg = MIMEMultipart("alternative")
     msg["Subject"] = f"{subject_prefix}{tool_name} — password reset"
     msg["From"] = sender
@@ -159,7 +198,8 @@ def build_password_reset_message(tool_name: str, sender: str, to_email: str,
 
 
 def send_password_reset(tool_name: str, default_from: str, to_email: str,
-                        reset_url: str, subject_prefix: str = "") -> bool:
+                        reset_url: str, subject_prefix: str = "", *,
+        suite_line: bool = True) -> bool:
     """Send the branded reset email. True when it went to the mail server.
 
     False when SMTP is not configured: nothing is sent and the link is logged
@@ -202,7 +242,7 @@ def send_password_reset(tool_name: str, default_from: str, to_email: str,
         return False
     sender = _sender_address(default_from)
     msg = build_password_reset_message(tool_name, sender, to_email, reset_url,
-                                       hours, subject_prefix)
+                                       hours, subject_prefix, suite_line=suite_line)
     _smtp_send(sender, to_email, msg)
     return True
 
@@ -260,11 +300,37 @@ def _unsendable(what: str, to_email: str, link: str = "") -> None:
                        if link else "")
 
 
-def _multipart(subject: str, sender: str, to_email: str, text: str, html: str) -> MIMEMultipart:
+def list_unsubscribe_headers(unsubscribe_url: str) -> dict:
+    """The two headers that give a mailing-list mail its one-click unsubscribe
+    (RFC 8058): the mail program shows its own Unsubscribe control and, when
+    the reader uses it, POSTs `List-Unsubscribe=One-Click` to the address,
+    without opening a page. Hand the result to `_multipart(headers=...)`.
+
+    The address must be https and must end the subscription on that POST
+    alone: no sign-in, no second step, no CSRF token (the mail program has
+    none). A localhost address is accepted for a run on the Mac."""
+    if not unsubscribe_url.startswith(("https://", "http://localhost", "http://127.0.0.1")):
+        raise ValueError("a one-click unsubscribe address must be https")
+    if any(c in unsubscribe_url for c in "<>\r\n \t"):
+        raise ValueError("a one-click unsubscribe address has no spaces, line breaks or angle brackets")
+    return {"List-Unsubscribe": f"<{unsubscribe_url}>",
+            "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}
+
+
+def _multipart(subject: str, sender: str, to_email: str, text: str, html: str,
+               headers: Optional[Mapping[str, str]] = None) -> MIMEMultipart:
+    """`headers`: further header lines, as `list_unsubscribe_headers` gives
+    them. The four the message always carries cannot be replaced this way."""
     msg = MIMEMultipart("alternative")
     msg["Subject"] = subject
     msg["From"] = sender
     msg["To"] = to_email
+    for name, value in (headers or {}).items():
+        if name.lower() in ("subject", "from", "to", "content-type", "mime-version"):
+            raise ValueError(f"the header {name} is set by the message itself")
+        if "\r" in value or "\n" in value:
+            raise ValueError(f"the header {name} holds a line break")
+        msg[name] = value
     msg.attach(MIMEText(text, "plain"))
     msg.attach(MIMEText(html, "html"))
     return msg
@@ -285,7 +351,8 @@ def _multipart(subject: str, sender: str, to_email: str, text: str, html: str) -
 #              also exactly what taking over an account looks like, so it is
 #              never something the account holder learns only by noticing.
 
-def email_change_confirm_bodies(tool_name: str, confirm_url: str, hours: str = "2") -> tuple[str, str]:
+def email_change_confirm_bodies(tool_name: str, confirm_url: str, hours: str = "2", *,
+        suite_line: bool = True) -> tuple[str, str]:
     text = (
         "Hello,\n\n"
         f"This address was given as the new sign-in address for a {tool_name} account.\n\n"
@@ -295,7 +362,7 @@ def email_change_confirm_bodies(tool_name: str, confirm_url: str, hours: str = "
         "If you were not expecting this, you can ignore this mail — without this "
         "link the address cannot be changed.\n\n"
         f"— {tool_name}\n"
-        "Part of Phronon · https://phronon.org"
+        + _suite_text(suite_line)
     )
     html = branded_html(tool_name, (
         '<p style="margin:0 0 16px;">Hello,</p>'
@@ -311,12 +378,13 @@ def email_change_confirm_bodies(tool_name: str, confirm_url: str, hours: str = "
         '<p style="margin:0;color:#555555;font-size:13px;">Until then the account keeps its '
         'current address. If you were not expecting this, ignore this mail — without this link '
         'the address cannot be changed.</p>'
-    ))
+    ), suite_line=suite_line)
     return text, html
 
 
 def send_email_change_confirm(tool_name: str, default_from: str, to_email: str,
-                              confirm_url: str, subject_prefix: str = "") -> bool:
+                              confirm_url: str, subject_prefix: str = "", *,
+        suite_line: bool = True) -> bool:
     """Send the confirm-your-new-address link. True once the mail server took
     it; False without SMTP (logged), as `send_password_reset` answers (TO DO
     FL-104, 26 October 2026; None before)."""
@@ -325,14 +393,15 @@ def send_email_change_confirm(tool_name: str, default_from: str, to_email: str,
         _unsendable("e-mail address confirmation", to_email, confirm_url)
         return False
     sender = _sender_address(default_from)
-    text, html = email_change_confirm_bodies(tool_name, confirm_url, hours)
+    text, html = email_change_confirm_bodies(tool_name, confirm_url, hours, suite_line=suite_line)
     _smtp_send(sender, to_email, _multipart(
         f"{subject_prefix}{tool_name} — confirm your new e-mail address",
         sender, to_email, text, html))
     return True
 
 
-def email_change_notice_bodies(tool_name: str, new_email: str) -> tuple[str, str]:
+def email_change_notice_bodies(tool_name: str, new_email: str, *,
+        suite_line: bool = True) -> tuple[str, str]:
     text = (
         "Hello,\n\n"
         f"Somebody asked to change the sign-in address of your {tool_name} account "
@@ -343,7 +412,7 @@ def email_change_notice_bodies(tool_name: str, new_email: str) -> tuple[str, str
         "If it was NOT you, somebody is signed in to your account: change your "
         "password now, and switch on two-factor login while you are there.\n\n"
         f"— {tool_name}\n"
-        "Part of Phronon · https://phronon.org"
+        + _suite_text(suite_line)
     )
     html = branded_html(tool_name, (
         '<p style="margin:0 0 16px;">Hello,</p>'
@@ -358,19 +427,20 @@ def email_change_notice_bodies(tool_name: str, new_email: str) -> tuple[str, str
         '<p style="margin:0;color:#555555;font-size:13px;"><strong>If it was not you</strong>, '
         'somebody is signed in to your account: change your password now, and switch on '
         'two-factor login while you are there.</p>'
-    ))
+    ), suite_line=suite_line)
     return text, html
 
 
 def send_email_change_notice(tool_name: str, default_from: str, to_email: str,
-                             new_email: str, subject_prefix: str = "") -> bool:
+                             new_email: str, subject_prefix: str = "", *,
+        suite_line: bool = True) -> bool:
     """Tell the CURRENT address that a change was requested. No link inside.
     True once sent; False without SMTP."""
     if not os.getenv("SMTP_PASSWORD"):
         _unsendable("e-mail address change notice", to_email)
         return False
     sender = _sender_address(default_from)
-    text, html = email_change_notice_bodies(tool_name, new_email)
+    text, html = email_change_notice_bodies(tool_name, new_email, suite_line=suite_line)
     _smtp_send(sender, to_email, _multipart(
         f"{subject_prefix}{tool_name} — a change of e-mail address was requested",
         sender, to_email, text, html))
@@ -388,7 +458,8 @@ def send_email_change_notice(tool_name: str, default_from: str, to_email: str,
 #                what moving an account away from its holder looks like, so
 #                the holder never learns of it only by being signed out.
 
-def account_invitation_bodies(tool_name: str, set_url: str, hours: int = 72) -> tuple[str, str]:
+def account_invitation_bodies(tool_name: str, set_url: str, hours: int = 72, *,
+        suite_line: bool = True) -> tuple[str, str]:
     text = (
         "Hello,\n\n"
         f"An administrator created a {tool_name} account for this address.\n\n"
@@ -399,7 +470,7 @@ def account_invitation_bodies(tool_name: str, set_url: str, hours: int = 72) -> 
         "If you did not expect this, you can ignore this e-mail: without the link "
         "nobody can use the account.\n\n"
         f"— {tool_name}\n"
-        "Part of Phronon · https://phronon.org"
+        + _suite_text(suite_line)
     )
     html = branded_html(tool_name, (
         '<p style="margin:0 0 16px;">Hello,</p>'
@@ -413,12 +484,13 @@ def account_invitation_bodies(tool_name: str, set_url: str, hours: int = 72) -> 
         f'<a href="{set_url}" style="color:#0F1B2D;word-break:break-all;">{set_url}</a></p>'
         '<p style="margin:0;color:#555555;font-size:13px;">If you did not expect this, you can ignore '
         'this e-mail: without the link nobody can use the account.</p>'
-    ))
+    ), suite_line=suite_line)
     return text, html
 
 
 def send_account_invitation(tool_name: str, default_from: str, to_email: str,
-                            set_url: str, hours: int = 72, subject_prefix: str = "") -> bool:
+                            set_url: str, hours: int = 72, subject_prefix: str = "", *,
+        suite_line: bool = True) -> bool:
     """The link on which the holder of a new account sets a password. True once
     the mail server took it; False without SMTP (the link is a live credential
     and is logged only under LOG_RESET_LINKS, like a reset link)."""
@@ -426,14 +498,15 @@ def send_account_invitation(tool_name: str, default_from: str, to_email: str,
         _unsendable("account invitation", to_email, set_url)
         return False
     sender = _sender_address(default_from)
-    text, html = account_invitation_bodies(tool_name, set_url, hours)
+    text, html = account_invitation_bodies(tool_name, set_url, hours, suite_line=suite_line)
     _smtp_send(sender, to_email, _multipart(
         f"{subject_prefix}{tool_name} — set the password for your new account",
         sender, to_email, text, html))
     return True
 
 
-def account_change_notice_bodies(tool_name: str, new_email: str = "", new_role: str = "") -> tuple[str, str]:
+def account_change_notice_bodies(tool_name: str, new_email: str = "", new_role: str = "", *,
+        suite_line: bool = True) -> tuple[str, str]:
     """`new_email` and `new_role` ("admin" or "educator") name what changed;
     an empty one did not change."""
     changes = []
@@ -456,7 +529,7 @@ def account_change_notice_bodies(tool_name: str, new_email: str = "", new_role: 
         "If you did not expect this, contact the administrator of your "
         f"{tool_name} installation.\n\n"
         f"— {tool_name}\n"
-        "Part of Phronon · https://phronon.org"
+        + _suite_text(suite_line)
     )
     items = "".join(
         f'<p style="margin:0 0 8px;padding:12px 16px;background:#f4f5f7;border-radius:6px;'
@@ -472,27 +545,29 @@ def account_change_notice_bodies(tool_name: str, new_email: str = "", new_role: 
         + '</p>'
         '<p style="margin:0;color:#555555;font-size:13px;">If you did not expect this, contact '
         f'the administrator of your {tool_name} installation.</p>'
-    ))
+    ), suite_line=suite_line)
     return text, html
 
 
 def send_account_change_notice(tool_name: str, default_from: str, to_email: str,
                                new_email: str = "", new_role: str = "",
-                               subject_prefix: str = "") -> bool:
+                               subject_prefix: str = "", *,
+        suite_line: bool = True) -> bool:
     """Tell the address an account HAD that an administrator changed its
     address or role. No link inside. True once sent; False without SMTP."""
     if not os.getenv("SMTP_PASSWORD"):
         _unsendable("account change notice", to_email)
         return False
     sender = _sender_address(default_from)
-    text, html = account_change_notice_bodies(tool_name, new_email, new_role)
+    text, html = account_change_notice_bodies(tool_name, new_email, new_role, suite_line=suite_line)
     _smtp_send(sender, to_email, _multipart(
         f"{subject_prefix}{tool_name} — an administrator changed your account",
         sender, to_email, text, html))
     return True
 
 
-def two_factor_reset_bodies(tool_name: str, account_url: str) -> tuple[str, str]:
+def two_factor_reset_bodies(tool_name: str, account_url: str, *,
+        suite_line: bool = True) -> tuple[str, str]:
     text = (
         "Hello,\n\n"
         f"An administrator has reset two-factor login on your {tool_name} account.\n\n"
@@ -503,7 +578,7 @@ def two_factor_reset_bodies(tool_name: str, account_url: str) -> tuple[str, str]
         "If you did not ask for this, tell your administrator: it means somebody "
         "else can now sign in with your password alone.\n\n"
         f"— {tool_name}\n"
-        "Part of Phronon · https://phronon.org"
+        + _suite_text(suite_line)
     )
     html = branded_html(tool_name, (
         '<p style="margin:0 0 16px;">Hello,</p>'
@@ -517,12 +592,13 @@ def two_factor_reset_bodies(tool_name: str, account_url: str) -> tuple[str, str]
         'Set it up again</a></p>'
         '<p style="margin:0;color:#555555;font-size:13px;">If you did not ask for this, tell your '
         'administrator: it means somebody else can now sign in with your password alone.</p>'
-    ))
+    ), suite_line=suite_line)
     return text, html
 
 
 def send_two_factor_reset_notice(tool_name: str, default_from: str, to_email: str,
-                                 account_url: str, subject_prefix: str = "") -> bool:
+                                 account_url: str, subject_prefix: str = "", *,
+        suite_line: bool = True) -> bool:
     """Tell an account that an administrator cleared its second factor.
     True once sent; False without SMTP.
 
@@ -533,7 +609,7 @@ def send_two_factor_reset_notice(tool_name: str, default_from: str, to_email: st
         _unsendable("two-factor reset notice", to_email)
         return False
     sender = _sender_address(default_from)
-    text, html = two_factor_reset_bodies(tool_name, account_url)
+    text, html = two_factor_reset_bodies(tool_name, account_url, suite_line=suite_line)
     _smtp_send(sender, to_email, _multipart(
         f"{subject_prefix}{tool_name} — two-factor login was reset",
         sender, to_email, text, html))
@@ -574,7 +650,8 @@ _CODE_EVENTS = {"enabled", "replaced", "codes_regenerated"}
 
 
 def two_factor_confirmation_bodies(tool_name: str, account_url: str,
-                                   event: str = "enabled") -> tuple[str, str]:
+                                   event: str = "enabled", *,
+        suite_line: bool = True) -> tuple[str, str]:
     _subject, happened = TWO_FACTOR_EVENTS[event]
     old_codes = (" Your previous recovery codes no longer work."
                  if event in ("replaced", "codes_regenerated") else "")
@@ -606,7 +683,7 @@ def two_factor_confirmation_bodies(tool_name: str, account_url: str,
         "If this was not you, tell your administrator now: somebody else may be "
         "signed in to your account.\n\n"
         f"— {tool_name}\n"
-        "Part of Phronon · https://phronon.org"
+        + _suite_text(suite_line)
     )
     html = branded_html(tool_name, (
         '<p style="margin:0 0 16px;">Hello,</p>'
@@ -619,13 +696,14 @@ def two_factor_confirmation_bodies(tool_name: str, account_url: str,
         'Open my account</a></p>'
         '<p style="margin:0;color:#555555;font-size:13px;">If this was not you, tell your '
         'administrator now: somebody else may be signed in to your account.</p>'
-    ))
+    ), suite_line=suite_line)
     return text, html
 
 
 def send_two_factor_confirmation(tool_name: str, default_from: str, to_email: str,
                                  account_url: str, event: str = "enabled",
-                                 subject_prefix: str = "") -> bool:
+                                 subject_prefix: str = "", *,
+        suite_line: bool = True) -> bool:
     """Confirm a two-factor change the account holder just made.
 
     `event` is a key of TWO_FACTOR_EVENTS. A failed send is logged, never
@@ -640,7 +718,7 @@ def send_two_factor_confirmation(tool_name: str, default_from: str, to_email: st
         _unsendable("two-factor confirmation", to_email)
         return False
     sender = _sender_address(default_from)
-    text, html = two_factor_confirmation_bodies(tool_name, account_url, event)
+    text, html = two_factor_confirmation_bodies(tool_name, account_url, event, suite_line=suite_line)
     subject_tail = TWO_FACTOR_EVENTS[event][0]
     try:
         _smtp_send(sender, to_email, _multipart(

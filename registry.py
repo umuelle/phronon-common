@@ -52,6 +52,9 @@ from dataclasses import dataclass
 BACKOFFICE_LOGIN = "/backoffice/login"
 BACKOFFICE_DASHBOARD = "/backoffice/dashboard"
 
+#: The kinds of project the fleet runs (ToolIdentity.kind).
+KINDS = ("teaching", "hub", "content")
+
 
 @dataclass(frozen=True)
 class ToolIdentity:
@@ -73,8 +76,16 @@ class ToolIdentity:
     #: defaults to `locales`. Layoff and Moral Mirror speak ten, while their
     #: notices are in one or two (owner, 13 November 2026, FL-135 decision 23).
     participant_locales: tuple[str, ...] = ()
+    #: What the project is (owner, 1 December 2026), one of KINDS: "teaching",
+    #: a tool educators run sessions with for participants; "hub", the suite's
+    #: own site; "content", a site of pages, posts and a newsletter with a
+    #: backoffice for its authors and no sessions or participants. The
+    #: classroom gates read TEACHING_TOOLS, which is derived from it.
+    kind: str = "teaching"
 
     def __post_init__(self) -> None:
+        if self.kind not in KINDS:
+            raise ValueError(f"{self.key}: kind {self.kind!r} is not one of {KINDS}")
         if not self.short_name:
             object.__setattr__(self, "short_name", self.display_name)
         if not self.participant_locales:
@@ -216,19 +227,32 @@ TOOLS: dict[str, ToolIdentity] = {
             participant_locales=("ar", "de", "en", "es", "fr", "hi", "it", "pt", "ru", "zh"),
         ),
         ToolIdentity(
+            key="caseguide", repo_dir="Ultimate-Case-Guide",
+            github_repo="ultimate-case-guide", service="ultimatecaseguide",
+            server_path="/var/www/ultimatecaseguide", port=8012,
+            entitlement_key="ultimatecaseguide", display_name="The Ultimate Case Guide",
+            canonical_domain="ultimatecaseguide.org", locales=("en",),
+            # The companion site of a book (owner, 1 December 2026): pages, a
+            # blog and a newsletter. It has no sessions and no participants,
+            # and nothing a visitor or subscriber sees names the suite.
+            kind="content",
+        ),
+        ToolIdentity(
             key="phronon", repo_dir="Phronon",
             github_repo="phronon", service="phronon",
             server_path="/var/www/phronon", port=8007,
             entitlement_key="phronon", display_name="Phronon",
-            canonical_domain="phronon.org", locales=("en",),
+            canonical_domain="phronon.org", locales=("en",), kind="hub",
         ),
     )
 }
 
-#: The eight teaching tools — everything except the hub. The distinction is
-#: load-bearing in a dozen places (participant flows, share cards, the fleet
-#: brand list), and each of them used to spell it out for itself.
-TEACHING_TOOLS: tuple[str, ...] = tuple(k for k in TOOLS if k != "phronon")
+#: The teaching tools: every project of kind "teaching", so neither the hub
+#: nor a content site. The distinction is load-bearing in a dozen places
+#: (participant flows, share cards, the fleet brand list), and each of them
+#: used to spell it out for itself. Derived from `kind` since 1 December 2026;
+#: until then it was "everything except the hub".
+TEACHING_TOOLS: tuple[str, ...] = tuple(k for k, t in TOOLS.items() if t.kind == "teaching")
 
 
 def by_repo_dir(name: str) -> ToolIdentity:
@@ -262,14 +286,16 @@ def by_domain(domain: str) -> ToolIdentity:
 
 
 def display_names() -> tuple[str, ...]:
-    """Every brand in the fleet, teaching tools only.
+    """Every brand in the fleet but the hub's own.
 
-    This is the list the e-mail leak check uses: a message for one tool must
+    This is the list the e-mail leak check uses: a message for one project must
     carry its own name and no other. It lived as eight private copies, five of
     which had dropped a name; `phronon_common.mail_diagnostics` holds the
-    canonical tuple and now derives it from here.
+    canonical tuple and now derives it from here. The hub is left out because
+    the fleet's mails close with its name; a content site is in (since
+    1 December 2026), so its name in another tool's mail is found too.
     """
-    return tuple(TOOLS[k].display_name for k in TEACHING_TOOLS)
+    return tuple(t.display_name for t in TOOLS.values() if t.kind != "hub")
 
 
 #: The file each teaching tool keeps its presentation in, beside app.py (TO DO

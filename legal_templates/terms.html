@@ -35,13 +35,20 @@
 <h2>Scope and parties</h2>
 <p>These terms govern the use of {{ cfg.tool_name }} at
 <strong>{{ cfg.domain }}</strong>, operated by Urs Müller, Gotenstr. 21,
-10829 Berlin, Germany (see the <a href="/impressum">Impressum</a>). Where an
+10829 Berlin, Germany (see the <a href="/impressum">Impressum</a>).
+{%- if cfg.has_participants %} Where an
 institution or educator arranges use of the tool for a course, that
 arrangement is with the institution or educator; participants use the tool
-within their programme.</p>
+within their programme.{% endif %}</p>
 
 <h2>The service</h2>
 <p>{{ L(cfg.purpose) }}</p>
+
+{% if cfg.get('terms_body') %}
+{# A site without sessions or participants states its own terms here
+   (legal_content: terms_body), in place of the teaching tools' sections. #}
+{{ L(cfg.terms_body)|safe }}
+{% else %}
 
 <div class="lp-box">
 <p><strong>Not an assessment instrument.</strong> {% if cfg.get('name_suite', True) -%}
@@ -74,11 +81,15 @@ be relied on as scientific measurement of an individual.</p>
 <p>Educator and administrator accounts are personal. Keep credentials
 confidential; we may suspend or terminate accounts used in breach of these
 terms, and remove content that is unlawful or harmful.</p>
+{% endif %}
 
 <h2>Intellectual property</h2>
 <p>{% if cfg.get('name_suite', True) -%}
 The Phronon name, wordmark and logo, and this tool's design and software
 are protected works.
+{%- elif not cfg.has_participants -%}
+The {{ cfg.tool_name }} name and this site's design and software are
+protected works.
 {%- else -%}
 The {{ cfg.tool_name }} name, wordmark and logo, and this tool's design and
 software are protected works.
@@ -87,10 +98,15 @@ License.</p>
 {{ L(cfg.provenance)|safe }}
 
 <h2>Availability</h2>
+{% if cfg.has_participants %}
 <p>The tool is provided without any guarantee of uninterrupted availability.
 We may perform maintenance, and may modify or discontinue features; where a
 change materially affects ongoing courses we try to give notice to registered
 educators.</p>
+{% else %}
+<p>The site is provided without any guarantee of uninterrupted availability.
+We may perform maintenance, and may modify or discontinue features.</p>
+{% endif %}
 
 <h2>Liability</h2>
 <p>We are liable without limitation for damage caused intentionally or by
@@ -105,7 +121,7 @@ excluded or limited by law.</p>
 
 <h2>Changes to these terms</h2>
 <p>We may update these terms; the version date below identifies the current
-text. Material changes are communicated to registered educators by e-mail.</p>
+text.{% if cfg.has_participants %} Material changes are communicated to registered educators by e-mail.{% endif %}</p>
 
 <h2>Governing law and venue</h2>
 <p>These terms are governed by the law of the Federal Republic of Germany.

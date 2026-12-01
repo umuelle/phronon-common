@@ -3,7 +3,7 @@
 <p>Verantwortlicher im Sinne des Art. 4 Nr. 7 DSGVO ist<br>
   Urs Müller, Gotenstr. 21, 10829 Berlin, Deutschland —
   <a href="mailto:{{ cfg.contact_email }}">{{ cfg.contact_email }}</a>.</p>
-{% if not cfg.is_hub %}
+{% if not cfg.is_hub and cfg.has_participants %}
 <p><strong>Wer wofür verantwortlich ist.</strong> Für Konten von Lehrpersonen und
 Administratoren, für Sicherheit und Missbrauchs­abwehr sowie für den
 aufbewahrten Auswertungsdaten — in manchen Tools anonyme Zählwerte, in anderen
@@ -34,7 +34,7 @@ Lehrveranstaltung hinaus zu einem eigenständigen Zweck wird.</p>
 <p>The controller within the meaning of Art. 4(7) GDPR is<br>
   Urs Müller, Gotenstr. 21, 10829 Berlin, Germany —
   <a href="mailto:{{ cfg.contact_email }}">{{ cfg.contact_email }}</a>.</p>
-{% if not cfg.is_hub %}
+{% if not cfg.is_hub and cfg.has_participants %}
 <p><strong>Who is responsible for what.</strong> For educator and administrator
 accounts, for security and abuse prevention, and for the retained analysis data
 — anonymous counters in some tools, pseudonymous rows in others; each tool's
