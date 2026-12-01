@@ -36,6 +36,11 @@ parameter whose default keeps the ten running tools as they are.
   `post_unpublished`, `post_deleted`, `post_send_requested`,
   `subscriber_edited`, `subscriber_deleted`, `question_handled`,
   `question_deleted`.
+- `registry`: `ToolIdentity.staged_at`, the name under its domain at which a
+  project is served while the domain still points elsewhere, with `live_domain`
+  and `live_url`; `hosts.trusted_hosts` then accepts that name in place of the
+  domain and www. Set for `caseguide` (`new.ultimatecaseguide.org`) until the
+  owner switches the domain.
 - Tests: `tests/test_content_site.py`.
 
 

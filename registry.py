@@ -82,10 +82,22 @@ class ToolIdentity:
     #: backoffice for its authors and no sessions or participants. The
     #: classroom gates read TEACHING_TOOLS, which is derived from it.
     kind: str = "teaching"
+    #: The host name that serves the project while its canonical domain still
+    #: points elsewhere (a site being moved; owner, 1 December 2026): a name
+    #: under the canonical domain, served alone and kept out of search engines.
+    #: Empty for a project that is live at its domain. `live_domain` is where
+    #: the project answers today; mail, notices and printed addresses keep the
+    #: canonical domain.
+    staged_at: str = ""
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
             raise ValueError(f"{self.key}: kind {self.kind!r} is not one of {KINDS}")
+        if self.staged_at and not (self.staged_at.endswith("." + self.canonical_domain)
+                                   and self.staged_at == self.staged_at.lower()
+                                   and not self.staged_at.startswith("www.")):
+            raise ValueError(f"{self.key}: staged_at {self.staged_at!r} is not a name under "
+                             f"{self.canonical_domain}")
         if not self.short_name:
             object.__setattr__(self, "short_name", self.display_name)
         if not self.participant_locales:
@@ -94,6 +106,15 @@ class ToolIdentity:
     @property
     def public_url(self) -> str:
         return f"https://{self.canonical_domain}"
+
+    @property
+    def live_domain(self) -> str:
+        """Where the project answers today: its staging name while it has one."""
+        return self.staged_at or self.canonical_domain
+
+    @property
+    def live_url(self) -> str:
+        return f"https://{self.live_domain}"
 
     @property
     def login_path(self) -> str:
@@ -236,6 +257,9 @@ TOOLS: dict[str, ToolIdentity] = {
             # blog and a newsletter. It has no sessions and no participants,
             # and nothing a visitor or subscriber sees names the suite.
             kind="content",
+            # Staged beside the previous site, which keeps the domain until the
+            # owner switches it (Ultimate-Case-Guide/ops/SWITCH-TO-THE-REAL-DOMAIN.md).
+            staged_at="new.ultimatecaseguide.org",
         ),
         ToolIdentity(
             key="phronon", repo_dir="Phronon",

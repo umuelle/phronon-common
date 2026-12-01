@@ -52,6 +52,40 @@ def test_a_kind_the_fleet_does_not_have_is_refused():
             locales=("en",), kind="shop")
 
 
+def _identity(**over):
+    base = dict(key="x", repo_dir="X", github_repo="x", service="x", server_path="/var/www/x", port=1,
+                entitlement_key="x", display_name="X", canonical_domain="x.org", locales=("en",))
+    return registry.ToolIdentity(**{**base, **over})
+
+
+def test_a_staged_project_answers_at_its_staging_name_and_keeps_its_domain_for_mail():
+    staged = _identity(staged_at="new.x.org")
+    assert staged.live_domain == "new.x.org" and staged.live_url == "https://new.x.org"
+    assert staged.public_url == "https://x.org" and staged.default_sender == "info@x.org"
+    live = _identity()
+    assert live.live_domain == "x.org" and live.live_url == live.public_url
+
+
+@pytest.mark.parametrize("name", ["new.other.org", "x.org", "www.x.org", "New.x.org", "evilx.org"])
+def test_a_staging_name_must_lie_under_the_projects_own_domain(name):
+    with pytest.raises(ValueError, match="staged_at"):
+        _identity(staged_at=name)
+
+
+def test_the_trusted_hosts_of_a_staged_project_are_its_staging_name_alone(monkeypatch):
+    from phronon_common import hosts
+    monkeypatch.setitem(hosts.TOOLS, "x", _identity(staged_at="new.x.org"))
+    allowed = hosts.trusted_hosts("x")
+    assert "new.x.org" in allowed and "x.org" not in allowed and "www.x.org" not in allowed
+    assert {"localhost", "127.0.0.1", "testserver"} <= set(allowed)
+    monkeypatch.setitem(hosts.TOOLS, "x", _identity())
+    assert hosts.trusted_hosts("x")[:2] == ["x.org", "www.x.org"]
+
+
+def test_only_a_project_that_is_being_moved_is_staged():
+    assert {k for k, t in registry.TOOLS.items() if t.staged_at} <= {"caseguide"}
+
+
 # ── legal pages ──────────────────────────────────────────────────────────────
 def _content_site_notice() -> dict:
     raw = json.loads((FIXTURES / "drawbridge.json").read_text(encoding="utf-8"))

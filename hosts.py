@@ -18,6 +18,9 @@ the same domain: `server-ops/tool_registry_check.py` fails when legal_conf's
 domain and the registry's disagree. (Until 3 October 2026 this read
 legal_conf, which tied host enforcement to the legal-page configuration.)
 
+A STAGED PROJECT (registry `staged_at`) answers to its staging name in place
+of the domain and www.
+
 FOUR ADDITIONS, each of which breaks something if it is missing:
 
   * `www.<domain>`   — nginx's server_name includes it.
@@ -39,5 +42,10 @@ _ALWAYS = ("localhost", "127.0.0.1", "testserver")
 
 def trusted_hosts(tool_key: str, extra: tuple[str, ...] = ()) -> list[str]:
     """Allowed Host values for one tool, from its published domain."""
-    domain = TOOLS[tool_key].canonical_domain
+    tool = TOOLS[tool_key]
+    if tool.staged_at:
+        # Staged: the staging name alone. The canonical domain still belongs
+        # to another server, so a request under it is not this project's.
+        return [tool.staged_at, *_ALWAYS, *extra]
+    domain = tool.canonical_domain
     return [domain, f"www.{domain}", *_ALWAYS, *extra]
