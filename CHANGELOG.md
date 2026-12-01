@@ -8,6 +8,16 @@ tool when its pin is deliberately bumped — never implicitly on the next restar
 ## Unreleased
 
 
+## 1.124.0 — 1 December 2026
+
+**The Ultimate Case Guide is live at its domain** (owner's switch, 1 December
+2026). One line: the `caseguide` entry of `registry` loses
+`staged_at="new.ultimatecaseguide.org"`, so `live_domain` and `live_url` are
+ultimatecaseguide.org, and `hosts.trusted_hosts("caseguide")` lists the domain
+and www. `staged_at` itself stays for the next site that is moved. Nothing
+changes for the ten other projects.
+
+
 ## 1.123.0 — 1 December 2026
 
 **A content site joins the fleet** (owner, 1 December 2026): The Ultimate Case

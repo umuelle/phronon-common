@@ -257,9 +257,8 @@ TOOLS: dict[str, ToolIdentity] = {
             # blog and a newsletter. It has no sessions and no participants,
             # and nothing a visitor or subscriber sees names the suite.
             kind="content",
-            # Staged beside the previous site, which keeps the domain until the
-            # owner switches it (Ultimate-Case-Guide/ops/SWITCH-TO-THE-REAL-DOMAIN.md).
-            staged_at="new.ultimatecaseguide.org",
+            # Live at its domain since the owner's switch of 1 December 2026.
+            # It was staged at new.ultimatecaseguide.org before (`staged_at`).
         ),
         ToolIdentity(
             key="phronon", repo_dir="Phronon",
