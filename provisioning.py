@@ -1,42 +1,26 @@
-"""Shared helpers for the hub → tool account-provisioning API (harmonization I1).
+"""The guard on the hub's addresses in every tool (`/api/internal/`).
 
-Every tool exposes ONE identical endpoint:
+The hub reads and changes a tool's accounts over localhost, at addresses that
+answer only a caller holding THAT tool's own provisioning secret in the
+`X-Provision-Secret` header (`require_internal_secret`). The addresses
+themselves are phronon_common.users_kit's (`build_hub_accounts_router`: the
+list, a new educator account, switching one off or on; TO DO FL-157) and each
+tool's `/api/internal/schedule`.
 
-    POST /api/internal/provision-account
-    Header:  X-Provision-Secret: <shared secret>   (same value in the hub and the tool)
-    Body (JSON):
-        {
-          "email":       "educator@uni.edu",   # required
-          "name":        "Dr. Jane Doe",         # optional display name
-          "sector":      "academic",             # optional: "academic" | "corporate"
-          "external_id": "hub-user-123",         # optional: hub user id (linking / audit)
-          "send_invite": true                     # optional: email a set-password link (default true)
-        }
-    Response (JSON):
-        200  {"status": "ok", "created": true|false, "account_id": 42}
-        401  {"status": "error", "detail": "unauthorized"}
-        400  {"status": "error", "detail": "..."}      # bad / missing fields
-        500  {"status": "error", "detail": "..."}
+Until 3 December 2026 this module also described a `provision-account` contract
+(name, sector, external id, an invite flag) of which only Drawbridge carried an
+adapter, and nothing called it. The users kit's addresses replaced it, using
+the same code as each tool's own Users page.
 
-Contract rules:
-  * IDEMPOTENT — look up by email; create if absent, otherwise ensure the account
-    is active/entitled and update name/sector. Never duplicate.
-  * Each tool supplies a tiny ADAPTER mapping this contract onto its own account
-    table (admins / users / educators — see N5). The external contract is identical
-    everywhere and hides those table differences.
-  * No plaintext password is ever set or returned. When send_invite is true the tool
-    issues a one-time password-reset token and emails the branded "set your password"
-    link (the same flow as a normal reset), so the educator chooses their own password.
-
-Security: the secret is the in-app guard (constant-time compare below). Deployment
-should ALSO restrict /api/internal/ to localhost in nginx as defence-in-depth, since
-hub→tool calls are same-host.
+Security: the secret is the in-app guard (constant-time compare below). nginx
+also keeps /api/internal/ off the internet, since hub-to-tool calls stay on the
+host, and the shared CSRF check leaves the prefix alone (csrf.INTERNAL_PREFIX):
+a browser's cookies open nothing there.
 """
 from __future__ import annotations
 
 import hmac
 import os
-from dataclasses import dataclass
 from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
@@ -53,37 +37,6 @@ def verify_secret(provided: str | None, expected: str | None) -> bool:
     if not provided or not expected:
         return False
     return hmac.compare_digest(str(provided), str(expected))
-
-
-@dataclass
-class ProvisionRequest:
-    email: str
-    name: str = ""
-    sector: str = "academic"
-    external_id: str = ""
-    send_invite: bool = True
-
-
-def parse_request(payload: dict) -> ProvisionRequest:
-    """Validate + normalise an incoming provisioning payload.
-
-    Raises ValueError (with a human-readable message) if the payload is invalid.
-    """
-    if not isinstance(payload, dict):
-        raise ValueError("body must be a JSON object")
-    email = str(payload.get("email") or "").strip().lower()
-    if not email or "@" not in email:
-        raise ValueError("a valid 'email' is required")
-    sector = str(payload.get("sector") or "academic").strip().lower()
-    if sector not in ("academic", "corporate"):
-        raise ValueError("'sector' must be 'academic' or 'corporate'")
-    return ProvisionRequest(
-        email=email,
-        name=str(payload.get("name") or "").strip(),
-        sector=sector,
-        external_id=str(payload.get("external_id") or "").strip(),
-        send_invite=bool(payload.get("send_invite", True)),
-    )
 
 
 def secret_env_var(tool: ToolIdentity) -> str:

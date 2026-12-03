@@ -5,6 +5,33 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
+## 1.128.0 — 3 December 2026
+
+**The hub adds an educator in chosen tools and switches accounts off or on**
+(owner, 3 December 2026: "add a function to create new users and then decide
+if they get access to only one, only a few, or all tools. Do this for educator
+accounts only"; and "also directly build the other half of step 2 now").
+TO DO FL-157, step 2.
+
+- `users_kit.build_hub_accounts_router` answers three POSTs beside its list,
+  each only to the tool's own provisioning secret:
+  `POST /api/internal/accounts` `{email, name, by}` makes an EDUCATOR account
+  and mails its own link (72 hours), or answers `exists` with the account's
+  state and changes nothing; `POST /api/internal/accounts/deactivate` and
+  `/activate` `{email, by}`. Each is in the tool's audit trail under `by`.
+- `users_kit._Actions`: the link, a new account, switching off and on, ONE copy
+  shared by the Users page's buttons and the hub, so the page's rules hold on
+  both (the last active administrator stays; switching off ends the sign-ins
+  and spends the links; a link is stored only once its mail went).
+- `csrf.INTERNAL_PREFIX`: the shared CSRF check leaves `/api/internal/` alone.
+  Those addresses answer only a secret in a header and nginx keeps them off the
+  internet; the hub has no page token to send.
+- `testing.hub_accounts.assert_the_hub_manages_accounts` and
+  `forget_made_account`: what each tool's own suite asks of the three POSTs.
+- `provisioning`: the `provision-account` contract (`ProvisionRequest`,
+  `parse_request`) is gone; only Drawbridge had an adapter and nothing called
+  it. The module keeps the secret guard.
+
 ## 1.127.0 — 3 December 2026
 
 **The table controls look like a part of the page** (owner, 3 December 2026,

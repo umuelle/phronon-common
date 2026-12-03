@@ -590,11 +590,13 @@ def _hub_world(world, **adapter):
     return w
 
 
-def test_the_hub_router_answers_one_read_only_address(world):
+def test_the_hub_router_answers_its_list_and_three_writes(world):
     w = _hub_world(world)
     served = {(r.path, m) for r in users_kit.build_hub_accounts_router(w.users, w.tool).routes
               for m in r.methods}
-    assert served == {(users_kit.HUB_ACCOUNTS_URL, "GET"), (users_kit.HUB_ACCOUNTS_URL, "HEAD")}
+    assert served == {(users_kit.HUB_ACCOUNTS_URL, "GET"), (users_kit.HUB_ACCOUNTS_URL, "HEAD"),
+                      (users_kit.HUB_ACCOUNTS_URL, "POST"),
+                      (users_kit.HUB_DEACTIVATE_URL, "POST"), (users_kit.HUB_ACTIVATE_URL, "POST")}
 
 
 @pytest.mark.parametrize("roles", [("admin", "educator"), ("ADMIN", "EDUCATOR")])
@@ -644,6 +646,106 @@ def test_a_failed_read_answers_500_and_names_no_account(world, monkeypatch):
     r = w.client().get(users_kit.HUB_ACCOUNTS_URL, headers={"X-Provision-Secret": hub_accounts.SECRET})
     assert r.status_code == 500
     assert r.json() == {"tool": "drawbridge_drama", "error": "query failed"}
+
+
+# ── the hub's changes (FL-157 step 2) ──────────────────────────────────
+
+def _hub_post(w, path, **body):
+    from phronon_common.testing import hub_accounts
+    return w.client().post(path, json=body, headers={"X-Provision-Secret": hub_accounts.SECRET})
+
+
+@pytest.mark.parametrize("roles", [("admin", "educator"), ("ADMIN", "EDUCATOR")])
+def test_the_hub_makes_an_educator_and_switches_accounts_off_and_on(world, monkeypatch, roles):
+    from phronon_common.testing import hub_accounts
+    w = _hub_world(world, roles=roles)
+    admin, teacher = w.admin(), w.educator()
+    hub_accounts.assert_the_hub_manages_accounts(
+        w.client(), w.tool, monkeypatch.setenv, new_email="New.Person@Example.Invalid",
+        existing={admin["email"]: "admin", teacher["email"]: "educator"})
+    made = w.by_email("new.person@example.invalid")
+    assert (made["role"], made["is_active"], made["must_change_password"]) == (roles[1], 1, 0)
+    # The kit's world records mail instead of sending it: one invitation, for
+    # 72 hours, and none for the accounts that were already there.
+    (_, to, url, hours), = w.sent("send_account_invitation")
+    assert (to, hours) == ("new.person@example.invalid", 72) and "token=" in url
+    assert w.sent("send_password_reset") == []
+    # Each change is in the tool's own trail, under the hub account that made it.
+    trail = [(a[0], a[1], a[2], a[4]) for a in w.audits]
+    me, by = str(made["id"]), hub_accounts.HUB_BY
+    assert trail == [("admin_created", None, me, by), ("admin_deactivated", None, me, by),
+                     ("admin_activated", None, me, by), ("admin_deactivated", None, me, by),
+                     ("admin_activated", None, me, by)]
+    assert w.audits[0][3] == {"email": "new.person@example.invalid", "role": "educator",
+                              "invitation_sent": True, "from_hub": True}
+
+
+def test_an_unknown_or_missing_by_is_recorded_as_nobody(world, monkeypatch):
+    from phronon_common.testing import hub_accounts
+    w = _hub_world(world)
+    monkeypatch.setenv("PROVISION_SECRET_DRAWBRIDGE_DRAMA", hub_accounts.SECRET)
+    person = w.educator()
+    _hub_post(w, users_kit.HUB_DEACTIVATE_URL, email=person["email"], by="not an address")
+    _hub_post(w, users_kit.HUB_ACTIVATE_URL, email=person["email"])
+    assert [(a[0], a[4]) for a in w.audits] == [("admin_deactivated", None),
+                                                ("admin_activated", None)]
+
+
+def test_the_hub_cannot_switch_off_the_last_active_administrator(world, monkeypatch):
+    from phronon_common.testing import hub_accounts
+    w = _hub_world(world)
+    monkeypatch.setenv("PROVISION_SECRET_DRAWBRIDGE_DRAMA", hub_accounts.SECRET)
+    last = w.admin()
+    r = _hub_post(w, users_kit.HUB_DEACTIVATE_URL, email=last["email"])
+    assert r.json() == {"tool": "drawbridge_drama", "result": "last_admin"}
+    assert (w.row(last["id"])["is_active"], w.row(last["id"])["session_epoch"]) == (1, 0)
+    assert w.audits == []
+    other = w.admin()
+    assert _hub_post(w, users_kit.HUB_DEACTIVATE_URL, email=last["email"]).json()["result"] == "deactivated"
+    assert other
+
+
+def test_switched_off_by_the_hub_ends_sessions_and_spends_links(world, monkeypatch):
+    from phronon_common.testing import hub_accounts
+    w = _hub_world(world)
+    monkeypatch.setenv("PROVISION_SECRET_DRAWBRIDGE_DRAMA", hub_accounts.SECRET)
+    admin, person = w.admin(), w.educator()
+    assert _where(_post(w.signed_in(admin), admin, _path(users_kit.SEND_LINK_URL, person["id"])))
+    assert w.tokens(person["id"]) == [(0, 1)]
+    r = _hub_post(w, users_kit.HUB_DEACTIVATE_URL, email=person["email"].upper())
+    assert r.json()["result"] == "deactivated"
+    after = w.row(person["id"])
+    assert (after["is_active"], after["session_epoch"]) == (0, 1)
+    assert w.tokens(person["id"]) == [(1, 1)], "a link of the account still works"
+
+
+@pytest.mark.parametrize("how", ["refused", "raised"])
+def test_an_invitation_the_hub_asked_for_that_could_not_be_mailed_leaves_no_link(world, monkeypatch, how):
+    """Drawbridge's provision-account route held this until 3 December 2026."""
+    from phronon_common.testing import hub_accounts
+    w = _hub_world(world)
+    monkeypatch.setenv("PROVISION_SECRET_DRAWBRIDGE_DRAMA", hub_accounts.SECRET)
+    if how == "refused":
+        w.mail_ok = False
+    else:
+        def down(*_a):
+            raise OSError("smtp down")
+        monkeypatch.setattr(sys.modules[w._mail_name], "send_account_invitation", down)
+    r = _hub_post(w, users_kit.HUB_ACCOUNTS_URL, email="unsent@example.invalid", name="Un Sent")
+    assert r.json() == {"tool": "drawbridge_drama", "result": "created", "invitation_sent": False}
+    made = w.by_email("unsent@example.invalid")
+    assert made["is_active"] == 1 and w.tokens(made["id"]) == []
+    assert w.audits[-1][3]["invitation_sent"] is False
+
+
+def test_the_hub_never_makes_an_administrator(world, monkeypatch):
+    """The address is the only thing of the account the hub chooses besides its
+    name: a role in the request is ignored."""
+    from phronon_common.testing import hub_accounts
+    w = _hub_world(world)
+    monkeypatch.setenv("PROVISION_SECRET_DRAWBRIDGE_DRAMA", hub_accounts.SECRET)
+    _hub_post(w, users_kit.HUB_ACCOUNTS_URL, email="role@example.invalid", name="R", role="admin")
+    assert w.by_email("role@example.invalid")["role"] == "educator"
 
 
 def test_with_the_switch_a_refused_users_form_is_explained(world):

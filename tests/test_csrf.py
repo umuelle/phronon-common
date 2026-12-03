@@ -100,6 +100,15 @@ def test_static_is_exempt_by_default():
     assert client.post("/static/x.css").status_code == 200
 
 
+def test_the_hubs_internal_addresses_are_exempt_by_default_and_nothing_beside_them():
+    """They answer only the tool's secret in a header (users_kit, FL-157 step 2)."""
+    client, _ = _build()
+    assert client.post("/api/internal/accounts", json={}).status_code == 200
+    assert client.post("/api/internal/accounts/deactivate", json={}).status_code == 200
+    for path in ("/api/internalx", "/api/internal", "/api/other", "/backoffice/api/internal/x"):
+        assert client.post(path, json={}).status_code == 403, path
+
+
 # ── Token handling ───────────────────────────────────────────────────────────
 
 def test_protected_path_rejects_a_missing_token():

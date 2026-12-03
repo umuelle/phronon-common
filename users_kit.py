@@ -42,9 +42,11 @@ module also provides `send_account_invitation` and `send_account_change_notice`.
 EVERY ROUTE IS AN ADMINISTRATOR'S. Each handler checks the role itself, before
 it reads anything: hiding a button withholds nothing (adminroutes.py).
 
-THE HUB READS THE SAME LIST (TO DO FL-157). `build_hub_accounts_router` is a
-second, separate router with one read-only address, `/api/internal/accounts`,
-which answers only a caller holding this tool's own provisioning secret:
+THE HUB READS AND CHANGES THE SAME LIST (TO DO FL-157). `build_hub_accounts_router`
+is a second, separate router under `/api/internal/accounts`, which answers only
+a caller holding this tool's own provisioning secret: the list, a new educator
+account, and switching an account off or on. Those three use the same code as
+this page's buttons (`_Actions`), so the page's rules hold there too:
 
     app.include_router(users_kit.build_hub_accounts_router(users, IDENTITY))
 
@@ -61,7 +63,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional, cast
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, Body, Form, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from fastapi.routing import APIRoute
 from starlette.background import BackgroundTask
@@ -90,6 +92,10 @@ GET_PATHS = (USERS_URL, EDIT_URL)
 #: Where the hub reads this tool's accounts (build_hub_accounts_router). Under
 #: /api/internal/, which nginx keeps off the internet in every tool.
 HUB_ACCOUNTS_URL = "/api/internal/accounts"
+#: Where the hub switches one of this tool's accounts off or on (FL-157 step 2).
+#: A POST to HUB_ACCOUNTS_URL itself makes a new educator account.
+HUB_DEACTIVATE_URL = "/api/internal/accounts/deactivate"
+HUB_ACTIVATE_URL = "/api/internal/accounts/activate"
 #: What the hub is told about one account, and nothing else.
 HUB_ACCOUNT_FIELDS = ("email", "name", "role", "active", "two_factor", "last_sign_in", "sessions")
 
@@ -189,12 +195,126 @@ def _moment(value: Any) -> Optional[str]:
     return value.isoformat() if hasattr(value, "isoformat") else str(value)
 
 
+class _Actions:
+    """What the Users page and the hub both do to an account. One copy, so a
+    rule of the owner's (the mailed link, the last administrator) holds on
+    both roads in."""
+
+    def __init__(self, users: UsersKit) -> None:
+        kit = users.account
+        self.users, self.kit = users, kit
+        self.T = kit.tables.accounts
+        self.RT, self.RT_OWNER = kit.tables.reset_tokens, kit.tables.reset_token_owner
+        spent = kit.tables.reset_token_spent
+        self.UNSPENT, self.SPEND = ((f"{spent} IS NULL", f"{spent}=NOW()") if spent.endswith("_at")
+                                    else (f"{spent}=0", f"{spent}=1"))
+        self.ADMIN = users.admin_role.lower()
+        # "At least one OTHER active administrator exists", as one condition of
+        # the UPDATE itself, so two administrators acting on each other at the
+        # same moment cannot both pass a check made beforehand (decision 3).
+        self.ANOTHER_ADMIN = (f"(SELECT n FROM (SELECT COUNT(*) AS n FROM {self.T} "
+                              f"WHERE LOWER(role)=%s AND is_active=1 AND id<>%s) AS others) > 0")
+
+    def mail(self, name: str) -> Callable[..., Any]:
+        sender: Callable[..., Any] = getattr(importlib.import_module(self.kit.mail_module), name)
+        return sender
+
+    def store_link(self, account_id: int, raw: str, hours: int) -> None:
+        """A reset token of the shape the kit's reset page reads."""
+        kit, RT, RT_OWNER = self.kit, self.RT, self.RT_OWNER
+        if kit.tables.clock is None:
+            kit.tables.execute(f"INSERT INTO {RT} ({RT_OWNER}, token_hash, expires_at) "
+                               f"VALUES (%s, %s, DATE_ADD(NOW(), INTERVAL %s HOUR))",
+                               (account_id, account_kit.reset_token_hash(raw), hours))
+        else:
+            kit.tables.execute(f"INSERT INTO {RT} ({RT_OWNER}, token_hash, expires_at) "
+                               f"VALUES (%s, %s, %s)",
+                               (account_id, account_kit.reset_token_hash(raw),
+                                kit.tables.clock() + timedelta(hours=hours)))
+
+    def send_link(self, row: dict) -> bool:
+        """Mail the account a link on which its holder sets a password: the
+        invitation while it has never signed in (72 hours), the ordinary reset
+        afterwards. The link is stored only once the mail server has taken the
+        mail, so a failed send leaves no live credential behind. True when it
+        went."""
+        kit, users = self.kit, self.users
+        raw = secrets.token_urlsafe(32)
+        url = f"{kit.base_url()}{account_kit.RESET_URL}?token={raw}"
+        invited = row.get("last_login_at") is None
+        try:
+            if invited:
+                sent = self.mail("send_account_invitation")(row["email"], url, users.invite_hours)
+            else:
+                sent = self.mail("send_password_reset")(row["email"], url)
+        except Exception:  # noqa: BLE001
+            kit.logger.exception("the link to set a password could not be sent")
+            return False
+        # `is False`: the shared senders answer True or False; a stand-in that
+        # answers nothing (a test's recorder) counts as sent, as it does for the
+        # account kit's own mails.
+        if sent is False:
+            return False
+        self.store_link(row["id"], raw, users.invite_hours if invited else kit.reset_token_hours)
+        return True
+
+    def create(self, address: str, name: str, role: str) -> Optional[dict]:
+        """Store a new account, active, with a password nobody knows: the only
+        way in is the mailed link. Its row, or None when it could not be stored
+        (the address may have been taken a moment ago). Sends nothing."""
+        kit, T = self.kit, self.T
+        stored = self.users.admin_role if role == "admin" else self.users.educator_role
+        unusable = kit.bcrypt.hashpw(secrets.token_bytes(32), kit.bcrypt.gensalt()).decode()
+        try:
+            kit.tables.execute(
+                f"INSERT INTO {T} (email, {kit.tables.password_column}, role, "
+                f"{kit.tables.name_column}, is_active, must_change_password) "
+                f"VALUES (%s, %s, %s, %s, 1, 0)", (address, unusable, stored, name))
+        except Exception:  # noqa: BLE001 — e.g. the address was taken a moment ago; logged
+            kit.logger.exception("the new account could not be stored")
+            return None
+        return cast("Optional[dict]", kit.tables.query_one(f"SELECT * FROM {T} WHERE email=%s",
+                                                           (address,)))
+
+    def deactivate(self, row: dict) -> bool:
+        """Switch the account off, end its sessions and spend its links. False
+        when it is the last active administrator (the UPDATE itself decides)."""
+        kit, T = self.kit, self.T
+        changed = _once._run(
+            kit.tables.get_conn,
+            f"UPDATE {T} SET is_active=0, session_epoch=session_epoch+1 WHERE id=%s "
+            f"AND is_active=1 AND (LOWER(role)<>%s OR {self.ANOTHER_ADMIN})",
+            [row["id"], self.ADMIN, self.ADMIN, row["id"]])
+        if changed == 1:
+            kit.tables.execute(f"UPDATE {self.RT} SET {self.SPEND} "
+                               f"WHERE {self.RT_OWNER}=%s AND {self.UNSPENT}", (row["id"],))
+        return changed == 1
+
+    def activate(self, row: dict) -> bool:
+        """Switch the account on again. True when it was off."""
+        return _once._run(self.kit.tables.get_conn,
+                          f"UPDATE {self.T} SET is_active=1 WHERE id=%s AND is_active=0",
+                          [row["id"]]) == 1
+
+
 def build_hub_accounts_router(users: UsersKit, tool: ToolIdentity) -> APIRouter:
-    """The one address the hub's Users page reads this tool's accounts from.
+    """The addresses the hub's Users page reads and changes this tool's accounts at.
 
     Only a caller with this tool's own provisioning secret gets an answer.
-    The columns are named in the query, so a hash, a secret or a recovery code
-    never leaves the database for this route. It reads and changes nothing.
+
+    GET  /api/internal/accounts             the list. The columns are named in
+                                            the query, so a hash, a secret or a
+                                            recovery code never leaves the database.
+    POST /api/internal/accounts             {"email", "name", "by"}: a new EDUCATOR
+                                            account, which mails its own link. An
+                                            address that has an account here is
+                                            left as it is and its state reported.
+    POST /api/internal/accounts/deactivate  {"email", "by"}: off, as the Users
+    POST /api/internal/accounts/activate    page's buttons (the last active
+                                            administrator stays; sessions stay).
+
+    `by` is the hub account that acted; this tool's audit trail names it.
+    Every answer carries "tool"; a write answers "result" (200) or "error".
     """
     kit = users.account
     router = APIRouter()
@@ -229,6 +349,91 @@ def build_hub_accounts_router(users: UsersKit, tool: ToolIdentity) -> APIRouter:
             } for row in rows],
         })
 
+    act = _Actions(users)
+
+    def answer(status_code: int = 200, **fields: Any) -> JSONResponse:
+        return JSONResponse({"tool": tool.entitlement_key, **fields}, status_code=status_code)
+
+    def by_whom(payload: dict) -> Optional[str]:
+        address, error = account_mod.validate_email(payload.get("by"), current=None)
+        return None if error else address
+
+    def the_account(payload: Any) -> tuple[Optional[dict], Optional[JSONResponse]]:
+        """(the account the payload names, None), (None, None) when there is
+        none, or (None, the 400 answer)."""
+        if not isinstance(payload, dict):
+            return None, answer(400, error="send a JSON object")
+        address, error = account_mod.validate_email(payload.get("email"), current=None)
+        if error:
+            return None, answer(400, error=error)
+        try:
+            row = kit.tables.query_one(f"SELECT * FROM {T} WHERE email=%s", (address,))
+        except Exception:  # noqa: BLE001 — logged; the hub is told "query failed"
+            kit.logger.exception("the hub's account could not be read")
+            return None, answer(500, error="query failed")
+        return row, None
+
+    @router.post(HUB_ACCOUNTS_URL, include_in_schema=False)
+    def hub_create(request: Request, payload: Any = Body(None)) -> Response:
+        denied = provisioning.require_internal_secret(request, tool)
+        if denied:
+            return denied
+        row, refused = the_account(payload)
+        if refused:
+            return refused
+        if row is not None:
+            return answer(result="exists", active=bool(row.get("is_active")),
+                          role=role_name(row, users))
+        name, error = account_mod.validate_name(payload.get("name"))
+        if error:
+            return answer(400, error=error)
+        address, _ = account_mod.validate_email(payload.get("email"), current=None)
+        made = act.create(address, name, "educator")
+        if made is None:
+            return answer(500, error="not created")
+        sent = act.send_link(made)
+        kit.audit("admin_created", request=request, admin_id=None, admin_email=by_whom(payload),
+                  subject=str(made["id"]),
+                  details={"email": address, "role": "educator", "invitation_sent": sent,
+                           "from_hub": True})
+        return answer(result="created", invitation_sent=sent)
+
+    @router.post(HUB_DEACTIVATE_URL, include_in_schema=False)
+    def hub_deactivate(request: Request, payload: Any = Body(None)) -> Response:
+        denied = provisioning.require_internal_secret(request, tool)
+        if denied:
+            return denied
+        row, refused = the_account(payload)
+        if refused:
+            return refused
+        if row is None:
+            return answer(result="missing")
+        if not row.get("is_active"):
+            return answer(result="already_inactive")
+        if not act.deactivate(row):
+            return answer(result="last_admin")
+        kit.audit("admin_deactivated", request=request, admin_id=None,
+                  admin_email=by_whom(payload), subject=str(row["id"]),
+                  details={"email": row.get("email"), "from_hub": True})
+        return answer(result="deactivated")
+
+    @router.post(HUB_ACTIVATE_URL, include_in_schema=False)
+    def hub_activate(request: Request, payload: Any = Body(None)) -> Response:
+        denied = provisioning.require_internal_secret(request, tool)
+        if denied:
+            return denied
+        row, refused = the_account(payload)
+        if refused:
+            return refused
+        if row is None:
+            return answer(result="missing")
+        if not act.activate(row):
+            return answer(result="already_active")
+        kit.audit("admin_activated", request=request, admin_id=None,
+                  admin_email=by_whom(payload), subject=str(row["id"]),
+                  details={"email": row.get("email"), "from_hub": True})
+        return answer(result="activated")
+
     return router
 
 
@@ -242,7 +447,7 @@ def build_users_router(users: UsersKit) -> APIRouter:
                            kit.tables.reset_token_spent)
     UNSPENT, SPEND = ((f"{SPENT} IS NULL", f"{SPENT}=NOW()") if SPENT.endswith("_at")
                       else (f"{SPENT}=0", f"{SPENT}=1"))
-    PW, NAME = kit.tables.password_column, kit.tables.name_column
+    NAME = kit.tables.name_column
     q1, qall, run = kit.tables.query_one, kit.tables.query_all, kit.tables.execute
     ADMIN, EDUCATOR = users.admin_role, users.educator_role
     # "At least one OTHER active administrator exists", as one condition of the
@@ -327,53 +532,10 @@ def build_users_router(users: UsersKit) -> APIRouter:
         raw = request.query_params.get(name, "")
         return int(raw) if raw.isdigit() and len(raw) < 6 else 0
 
-    def store_link(account_id: int, raw: str, hours: int) -> None:
-        """A reset token of the shape the kit's reset page reads."""
-        if kit.tables.clock is None:
-            run(f"INSERT INTO {RT} ({RT_OWNER}, token_hash, expires_at) "
-                f"VALUES (%s, %s, DATE_ADD(NOW(), INTERVAL %s HOUR))",
-                (account_id, account_kit.reset_token_hash(raw), hours))
-        else:
-            run(f"INSERT INTO {RT} ({RT_OWNER}, token_hash, expires_at) VALUES (%s, %s, %s)",
-                (account_id, account_kit.reset_token_hash(raw),
-                 kit.tables.clock() + timedelta(hours=hours)))
-
-    def send_link(row: dict) -> bool:
-        """Mail the account a link on which its holder sets a password: the
-        invitation while it has never signed in (72 hours), the ordinary reset
-        afterwards. The link is stored only once the mail server has taken the
-        mail, so a failed send leaves no live credential behind. True when it
-        went."""
-        raw = secrets.token_urlsafe(32)
-        url = f"{kit.base_url()}{account_kit.RESET_URL}?token={raw}"
-        invited = row.get("last_login_at") is None
-        try:
-            if invited:
-                sent = mail("send_account_invitation")(row["email"], url, users.invite_hours)
-            else:
-                sent = mail("send_password_reset")(row["email"], url)
-        except Exception:  # noqa: BLE001
-            kit.logger.exception("the link to set a password could not be sent")
-            return False
-        # `is False`: the shared senders answer True or False; a stand-in that
-        # answers nothing (a test's recorder) counts as sent, as it does for the
-        # account kit's own mails.
-        if sent is False:
-            return False
-        store_link(row["id"], raw, users.invite_hours if invited else kit.reset_token_hours)
-        return True
-
-    def deactivate(row: dict) -> bool:
-        """Switch the account off, end its sessions and spend its links. False
-        when it is the last active administrator (the UPDATE itself decides)."""
-        changed = _once._run(
-            kit.tables.get_conn,
-            f"UPDATE {T} SET is_active=0, session_epoch=session_epoch+1 WHERE id=%s "
-            f"AND is_active=1 AND (LOWER(role)<>%s OR {ANOTHER_ADMIN})",
-            [row["id"], ADMIN.lower(), ADMIN.lower(), row["id"]])
-        if changed == 1:
-            run(f"UPDATE {RT} SET {SPEND} WHERE {RT_OWNER}=%s AND {UNSPENT}", (row["id"],))
-        return changed == 1
+    # The link, the switch-off and a new account are the hub's too
+    # (build_hub_accounts_router): one copy of each, in `_Actions`.
+    act = _Actions(users)
+    send_link, deactivate = act.send_link, act.deactivate
 
     # ── the list ─────────────────────────────────────────────────────────────
 
@@ -427,17 +589,9 @@ def build_users_router(users: UsersKit) -> APIRouter:
             return again(ERRORS["role"])
         if q1(f"SELECT id FROM {T} WHERE email=%s", (address,)):
             return again(ERRORS["taken"])
-        # A password nobody knows: the account exists, and the only way in is
-        # the mailed link (or a later one).
-        unusable = kit.bcrypt.hashpw(secrets.token_bytes(32), kit.bcrypt.gensalt()).decode()
-        try:
-            run(f"INSERT INTO {T} (email, {PW}, role, {NAME}, is_active, must_change_password) "
-                f"VALUES (%s, %s, %s, %s, 1, 0)", (address, unusable, stored_role(role), name))
-        except Exception:  # noqa: BLE001 — e.g. the address was taken a moment ago
-            kit.logger.exception("the new account could not be stored")
+        row = act.create(address, name, role)
+        if row is None:
             return again(ERRORS["not_created"])
-        row = q1(f"SELECT * FROM {T} WHERE email=%s", (address,))
-        assert row is not None      # stored one statement ago
         sent = send_link(row)
         kit.audit("admin_created", request=request, admin_id=signed_in["id"],
                   admin_email=signed_in.get("email"), subject=str(row["id"]),
@@ -595,8 +749,7 @@ def build_users_router(users: UsersKit) -> APIRouter:
         row = q1(f"SELECT * FROM {T} WHERE id=%s", (user_id,))
         if not row:
             return back(err="missing")
-        if not row.get("is_active"):
-            run(f"UPDATE {T} SET is_active=1 WHERE id=%s", (user_id,))
+        if act.activate(row):
             kit.audit("admin_activated", request=request, admin_id=signed_in["id"],
                       admin_email=signed_in.get("email"), subject=str(user_id),
                       details={"email": row.get("email")})

@@ -93,6 +93,14 @@ class CSRFProtection:
 
 #: The sign-in page, and the forms that belong to signing in: a stale one of
 #: these is answered by a fresh sign-in page, whoever sends it.
+#: The hub's machine addresses in every tool (users_kit, the schedule): each
+#: answers only a caller holding that tool's own provisioning secret in a
+#: header, and nginx keeps the prefix off the internet. A browser's cookies open
+#: nothing there, so a page token protects nothing, and the hub has none to
+#: send. Exempt by default (FL-157 step 2, 3 December 2026); a route under it
+#: that read a cookie would break this rule.
+INTERNAL_PREFIX = "/api/internal/"
+
 SIGN_IN_URL = "/backoffice/login"
 SIGN_IN_FORMS = ("/backoffice/login", "/backoffice/verify", "/backoffice/password-reset")
 #: The `?msg=` keys the sign-in page reads (account_kit.ACCOUNT_MESSAGES).
@@ -235,7 +243,7 @@ class CSRFMiddleware(BaseHTTPMiddleware):
         self.session_cookie = session_cookie
         self.session_id_of = session_id_of
         self.explain_refusals = explain_refusals
-        self.EXEMPT_PATHS = ["/static/"] + list(exempt_paths or [])
+        self.EXEMPT_PATHS = ["/static/", INTERNAL_PREFIX] + list(exempt_paths or [])
         self.EXEMPT_EXACT = frozenset(exempt_exact or ())
 
         catch_all = [p for p in self.EXEMPT_PATHS if p in self._CATCH_ALL]
