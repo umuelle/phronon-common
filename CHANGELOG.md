@@ -5,7 +5,14 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
-## 1.128.0 — 3 December 2026
+## 1.128.1 — 3 December 2026
+
+1.128.0 was published on the server and never activated: its matrix stopped on the
+passkey browser test, which read the page during the reload that follows an added
+passkey. 1.128.1 is the same code; that test now reads again when the page reloads.
+What 1.128.0 brings is below.
+
+## 1.128.0 — 3 December 2026 (published, never active)
 
 **The hub adds an educator in chosen tools and switches accounts off or on**
 (owner, 3 December 2026: "add a function to create new users and then decide
