@@ -237,7 +237,12 @@ a filter for that column's values; `data-table="sort"` on a table of a few
 fixed rows (totals) keeps the sorting and leaves the fields away;
 `data-table="plain"` leaves a table alone; `<td data-sort-value="…">` says what
 a cell sorts by where its text would sort wrongly (a date written in words).
-The shared Users page is wired with it. A table whose controls a tool wrote
+The shared Users page asks for the standard by itself (`data-table-auto` on its
+table), so it has its controls in every tool, with or without that line. A
+tool made by `server-ops/new_tool.py` has the line from its first commit.
+`server-ops/fleet_table_controls_check.py` warns at every deploy about a
+back-office table that has none of this; it never stops a deploy (the owner:
+"it doesn't need to be a hard test"). A table whose controls a tool wrote
 into its template (the sessions table of the eight older tools) stays that
 tool's own `initSortableTable` call. The Ultimate Case Guide was built without
 any of this, which is how the default came to be written down: the engine was

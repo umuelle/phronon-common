@@ -48,15 +48,18 @@
 
 <h2 class="section-heading">All users</h2>
 
-<div class="bo-table-wrap"><table class="bo-table bo-table--wrappy" id="users-table"
+{# The fleet's table controls (search, sorting, filters for role and status,
+   rows per page) are made by dashboard-table.js for a table marked
+   data-table-auto, in every tool (owner, 3 December 2026). #}
+<div class="bo-table-wrap"><table class="bo-table bo-table--wrappy" id="users-table" data-table-auto
        data-bulk-bar="users-bulk-bar" data-bulk-count="users-bulk-count" data-csrf="{{ csrf_token }}">
   <thead>
     <tr>
       <th class="col-check"><input type="checkbox" class="bulk-select-all" aria-label="Select all accounts"></th>
       <th class="col-name">Name</th>
       <th>E-mail address</th>
-      <th class="col-narrow">Role</th>
-      <th class="col-narrow">Status</th>
+      <th class="col-narrow" data-filter>Role</th>
+      <th class="col-narrow" data-filter>Status</th>
       {% if users_kit.owns_sessions %}<th class="col-narrow">Sessions</th>{% endif %}
       <th class="col-narrow">Last login</th>
       <th class="col-actions">Actions</th>
@@ -147,5 +150,6 @@
 
 {% block scripts %}
 <script src="{{ asset('/static/js/bulk-select.js') }}" defer></script>
+<script src="{{ asset('/static/js/dashboard-table.js') }}" defer></script>
 {% for path in users_kit.extra_scripts %}<script src="{{ asset(path) }}" defer></script>
 {% endfor %}{% endblock %}

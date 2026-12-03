@@ -51,12 +51,21 @@
  * so there is one engine. A table that already has its search field written
  * in the template is left to the tool's own initSortableTable call. First
  * used by The Ultimate Case Guide, where it was written.
+ *
+ * A table marked `data-table-auto` asks for this by itself, whatever the tool
+ * does: the shared Users page (account_templates/users.html) is such a table,
+ * which is how it has its controls in every tool. This file wires those
+ * tables when the page has loaded; a table is never wired twice.
  */
 'use strict';
 
 function initSortableTable(tableId, searchId, searchKeys, options) {
   const table = document.getElementById(tableId);
   if (!table) return;
+  // A table that initAllTables wired (below) is wired once: a tool's older
+  // call for the same table, such as one for the shared Users page from the
+  // time each tool had its own, finds it done and leaves it.
+  if (table.dataset.tableWired && !(options && options.fromAll)) return;
 
   const tbody       = table.querySelector('tbody');
   const searchInput = document.getElementById(searchId);
@@ -205,7 +214,7 @@ function initSortableTable(tableId, searchId, searchKeys, options) {
 }
 
 // --- Every table of a back office, by default -------------------------------
-function initAllTables(foreignTables) {
+function initAllTables(foreignTables, selector) {
   // Tables the tool does not draw itself: what the attributes would say, by
   // the table's id and its headers' words. The shared Users page is known.
   var FOREIGN = Object.assign({ 'users-table': { filters: ['Role', 'Status'] } }, foreignTables || {});
@@ -268,13 +277,13 @@ function initAllTables(foreignTables) {
       if (isFilter && mode === 'full') filters.push({ key: key, label: label, values: values });
     });
 
-    if (mode !== 'full') { initSortableTable(table.id); return; }
+    if (mode !== 'full') { initSortableTable(table.id, null, null, { fromAll: true }); return; }
 
     var wrap = table.closest('.bo-table-wrap') || table;
     var controls = el('div', { 'class': 'table-controls' });
     controls.appendChild(el('input', { type: 'search', id: prefix + '-search', 'class': 'table-search',
       placeholder: 'Search this table…', 'aria-label': 'Search this table', autocomplete: 'off' }));
-    var options = { pageSizeId: prefix + '-page-size', paginationId: prefix + '-pagination', filters: [] };
+    var options = { pageSizeId: prefix + '-page-size', paginationId: prefix + '-pagination', filters: [], fromAll: true };
     filters.forEach(function (f, n) {
       var select = el('select', { id: prefix + '-filter-' + n, 'class': 'table-page-size', 'aria-label': 'Filter by ' + f.label.toLowerCase() });
       select.appendChild(el('option', { value: '' }, f.label + ': all'));
@@ -303,6 +312,12 @@ function initAllTables(foreignTables) {
     initSortableTable(table.id, prefix + '-search', keys, options);
   }
 
-  function all() { Array.prototype.forEach.call(document.querySelectorAll('table.bo-table'), wire); }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all); else all();
+  function all() { Array.prototype.forEach.call(document.querySelectorAll(selector || 'table.bo-table'), wire); }
+  // Now, for the tables that are already on the page, and once more when the
+  // whole page is read (a script in the head runs before its tables exist).
+  all();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all);
 }
+
+// A table that asks for the standard by itself (the shared Users page).
+if (typeof document !== 'undefined') initAllTables(null, 'table.bo-table[data-table-auto]');

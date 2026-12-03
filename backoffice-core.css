@@ -1081,3 +1081,15 @@ input.bo-switch.bo-switch[type="checkbox"]:disabled { opacity: .5; cursor: not-a
   box-shadow: 0 4px 18px rgba(0,0,0,.22); z-index: 200; flex-wrap: wrap; max-width: calc(100vw - 2rem);
 }
 :where(.bulk-deselect) { background: none; border: none; color: rgba(255,255,255,.75); font-size: .8rem; cursor: pointer; padding: 0 .25rem; }
+
+/* ── A table's headers that sort (dashboard-table.js) ──────────────────────
+   Fallback rules, inside :where() so that a tool's own rules for the same
+   headers win without a fight. A header stays on one line, also when its
+   mark changes from "sortable" to "sorted": "Signed up" broke into two lines
+   the moment it was sorted (owner, 3 December 2026). */
+:where(.bo-table th.sortable-col) { cursor: pointer; user-select: none; white-space: nowrap; }
+:where(.bo-table th.sortable-col:hover) { color: var(--bo-primary); background: #f0f0f0; }
+:where(.bo-table th.sortable-col:focus-visible) { outline: 2px solid var(--bo-primary); outline-offset: -2px; }
+:where(.bo-table th.sortable-col)::after { content: "↕"; margin-left: .35rem; opacity: .35; font-size: .85em; }
+:where(.bo-table th.sortable-col.is-sorted-asc)::after { content: "↑"; opacity: 1; color: var(--bo-primary); }
+:where(.bo-table th.sortable-col.is-sorted-desc)::after { content: "↓"; opacity: 1; color: var(--bo-primary); }

@@ -5,18 +5,39 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
-## Unreleased
+## 1.126.0 — 3 December 2026
 
-**Prepared, not released** (branch `session/tables-default`, 3 December 2026;
-a release needs the owner's word).
+**Search, sorting, filters and rows per page are the default for every
+back-office table** (owner, 3 December 2026: the Usage, Users and Subscribers
+pages of The Ultimate Case Guide had none of them, "like all other projects"
+have; "whenever we do any project that uses phronon commons, this should be
+the default for all tables").
 
 - `dashboard-table.js`: `initAllTables()` gives every `table.bo-table` of a
-  back office search, sorting, filters (`<th data-filter>`) and rows per page,
-  building the controls itself and calling the same `initSortableTable`. Not
-  called by the engine: a tool opts in with one line in its
-  `dashboard-table-local.js`, so nothing changes for a tool until it does.
-  Written in The Ultimate Case Guide and moved here.
-- `NEW-TOOL.md`: the table standard is the default for a new project.
+  back office a search field, headers that sort, filters (`<th data-filter>`)
+  and a choice of rows per page. It builds the controls itself and calls the
+  same `initSortableTable`, so there is one engine. A tool switches it on with
+  one line in its `static/js/dashboard-table-local.js`. Written in The
+  Ultimate Case Guide and moved here.
+- **The shared Users page has its controls back in every tool.** They were
+  lost in the teaching tools on 14 November, when the page moved into the
+  package: each tool's script still called `initSortableTable('users-table',
+  'users-search', …)` and the shared template had no field of that name, so
+  the call did nothing and nobody noticed. `account_templates/users.html` now
+  marks its table `data-table-auto`, names Role and Status as filters, and
+  loads the engine itself; the engine wires such a table when the page has
+  loaded. No tool has to change. A table is wired once: a tool's older call
+  for the same table finds it done and leaves it.
+- `backoffice-core.css`: fallback rules for a header that sorts (the arrows,
+  the focus ring, and no line break: "Signed up" broke into two lines the
+  moment it was sorted). Inside `:where()`, so a tool's own rules win.
+- `NEW-TOOL.md`: the table standard is the default for a new project;
+  `server-ops/new_tool.py` scaffolds it switched on, and
+  `server-ops/fleet_table_controls_check.py` warns at every deploy, without
+  stopping it, about a table that has no controls.
+- `tests/test_tables_default_browser.py` drives the real engine in Chromium
+  and WebKit: the Users table with no call of the tool's own, with an older
+  call before or after, and with the engine loaded twice.
 
 
 ## 1.125.0 — 1 December 2026
