@@ -5,7 +5,7 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
-## 1.129.0 — unreleased
+## 1.129.0 — 4 December 2026
 
 **The sign-in returns to the page asked for** (owner, 3 December 2026: "make
 links from session codes to the respective session details in the respective
