@@ -491,6 +491,25 @@ class AccountKit:
     explain_refusals: bool = False
 
 
+#: The form field and query key that carry a return address through sign-in.
+NEXT_FIELD = "next"
+_RETURN_PATH = re.compile(r"/backoffice/[A-Za-z0-9_\-/]{1,200}")
+
+
+def return_path(value: Optional[str]) -> Optional[str]:
+    """A page of this tool's backoffice to open after sign-in, or None.
+
+    Only a path of the backoffice, written in letters, digits, "-", "_" and "/",
+    without "//" and outside the sign-in pages: nothing that could lead to
+    another site or back into the sign-in (owner, 3 December 2026: the hub's
+    dashboard links each session to its page in the tool)."""
+    if not value or not _RETURN_PATH.fullmatch(value) or "//" in value:
+        return None
+    if value.startswith((LOGIN_URL, LOGOUT_URL, VERIFY_URL)):
+        return None
+    return value
+
+
 def signed_out_answer(kit: AccountKit, request: Request) -> Response:
     """What a page of the kit answers somebody who is not signed in. With
     `explain_refusals`, a form sent after the sign-in ended goes to the sign-in
@@ -718,8 +737,10 @@ def build_account_router(kit: AccountKit) -> APIRouter:
             run(f"UPDATE {T} SET failed_logins=0, locked_until=NULL, last_login_at=%s "
                 f"WHERE id=%s", (kit.tables.clock(), row["id"]))
 
-    def landing(row: dict) -> str:
-        return kit.must_change_url if row.get("must_change_password") else DASHBOARD_URL
+    def landing(row: dict, wanted: Optional[str] = None) -> str:
+        if row.get("must_change_password"):
+            return kit.must_change_url
+        return return_path(wanted) or DASHBOARD_URL
 
     def passkeys_of(account_id: Optional[int]) -> list:
         if not account_id:
@@ -754,9 +775,12 @@ def build_account_router(kit: AccountKit) -> APIRouter:
     # ── signing in with a password, and signing out ──────────────────────────
 
     def sign_in_page(request: Request, *, error: Optional[str] = None,
-                     notice: Optional[str] = None, status_code: int = 200) -> Response:
+                     notice: Optional[str] = None, status_code: int = 200,
+                     wanted: Optional[str] = None) -> Response:
+        # `next` is the page to open after sign-in; the tool's form carries it
+        # back in a hidden field.
         return tool_page(request, LOGIN_TEMPLATE, status_code=status_code,
-                         error=error, notice=notice)
+                         error=error, notice=notice, next=return_path(wanted) or "")
 
     @router.get(LOGIN_URL)
     def sign_in_form(request: Request) -> Response:
@@ -771,15 +795,17 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         except Exception:  # noqa: BLE001 — during an outage the form still renders
             kit.logger.exception("login page: session lookup failed; showing the form")
             signed_in, lookup_failed = None, True
+        wanted = return_path(request.query_params.get(NEXT_FIELD))
         if signed_in:
-            return RedirectResponse(DASHBOARD_URL, status_code=kit.signed_in_redirect_status)
+            return RedirectResponse(wanted or DASHBOARD_URL,
+                                    status_code=kit.signed_in_redirect_status)
         # A confirmed address change lands here, signed out on purpose (the
         # login itself has just changed). Both texts come from the fixed
         # tables above: the query string carries a key, and only the key is
         # read.
         error = ACCOUNT_ERRORS.get(request.query_params.get("err", ""))
         notice = ACCOUNT_MESSAGES.get(request.query_params.get("msg", ""))
-        resp = sign_in_page(request, error=error, notice=notice)
+        resp = sign_in_page(request, error=error, notice=notice, wanted=wanted)
         if (not lookup_failed and request.cookies.get(kit.session_cookie)
                 and kit.drop_dead_session_cookie and kit.drop_dead_session_cookie(request)):
             resp.delete_cookie(kit.session_cookie)
@@ -787,7 +813,8 @@ def build_account_router(kit: AccountKit) -> APIRouter:
 
     @router.post(LOGIN_URL)
     def sign_in(request: Request, csrf_token: str = csrf_field(),
-                email: str = Form(""), password: str = Form("")) -> Response:
+                email: str = Form(""), password: str = Form(""),
+                next: str = Form("")) -> Response:  # noqa: A002 — the form field's name
         # (c) the budget first, then the token, then the account.
         if not sign_in_allowed(request):
             raise HTTPException(429, "Too many login attempts")
@@ -795,7 +822,8 @@ def build_account_router(kit: AccountKit) -> APIRouter:
             raise bad_csrf()
         # An empty field looks nothing up and counts against nobody.
         if not email.strip() or not password:
-            return sign_in_page(request, error=SIGN_IN_INCOMPLETE, status_code=RESHOWN)
+            return sign_in_page(request, error=SIGN_IN_INCOMPLETE, status_code=RESHOWN,
+                                wanted=next)
         # (c) A deactivated account is not looked up at all, so it hears what
         # an unknown address hears and nothing is counted against it.
         row = q1(f"SELECT * FROM {T} WHERE email=%s AND is_active=1", (email.strip().lower(),))
@@ -804,7 +832,8 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         if row and lockout.is_locked(row.get("locked_until")):
             kit.audit("login_locked", request=request, admin_id=row["id"],
                       admin_email=row["email"])
-            return sign_in_page(request, error=lockout.LOCKED_MESSAGE, status_code=429)
+            return sign_in_page(request, error=lockout.LOCKED_MESSAGE, status_code=429,
+                                wanted=next)
         # bcrypt reads only the first 72 bytes and bcrypt >= 4.1 raises on
         # longer input, so every call site truncates (audit item G1). An
         # unknown or deactivated address is checked against a throwaway hash,
@@ -814,7 +843,7 @@ def build_account_router(kit: AccountKit) -> APIRouter:
                 count_failure(row)                       # (a) the fleet's lockout
                 kit.audit("login_failed", request=request, admin_id=row["id"],
                           admin_email=row["email"])
-            return sign_in_page(request, error=SIGN_IN_REFUSED)
+            return sign_in_page(request, error=SIGN_IN_REFUSED, wanted=next)
         assert row is not None  # password_ok() is False without a row
         # A1: the password was right, but no session is granted yet while a
         # code is owed: a pending cookie that no guarded page accepts. The
@@ -822,12 +851,15 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         # on the password let someone holding the password re-enter it
         # between code guesses and never reach the lock (review, 5 October 2026).
         if row.get("totp_enabled"):
-            resp = redirect(VERIFY_URL)
+            wanted = return_path(next)
+            # The code page posts back to its own address, so the query
+            # string carries the return address through it.
+            resp = redirect(f"{VERIFY_URL}?{NEXT_FIELD}={wanted}" if wanted else VERIFY_URL)
             set_pending_cookie(resp, row["id"], request)
             return resp
         record_sign_in(row)
         kit.audit("login_success", request=request, admin_id=row["id"], admin_email=row["email"])
-        resp = redirect(landing(row))
+        resp = redirect(landing(row, next))
         set_session_cookie(resp, row["id"], request)
         return resp
 
@@ -994,7 +1026,7 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         record_sign_in(row)
         kit.audit("login_success", request=request, admin_id=row["id"],
                   admin_email=row.get("email"), details={"second_factor": True})
-        resp = redirect(landing(row))
+        resp = redirect(landing(row, request.query_params.get(NEXT_FIELD)))
         set_session_cookie(resp, row["id"], request)
         resp.delete_cookie(kit.pending_cookie)
         return resp
@@ -1226,7 +1258,8 @@ def build_account_router(kit: AccountKit) -> APIRouter:
 
     @router.post("/backoffice/login/passkey")
     def passkey_login(request: Request, csrf_token: str = Form(""),
-                      credential: str = Form("")) -> Response:
+                      credential: str = Form(""),
+                      next: str = Form("")) -> Response:  # noqa: A002 — the form field's name
         if not sign_in_allowed(request):
             return json_error("Too many sign-in attempts. Wait a minute.", 429)
         if not kit.csrf_ok(request, csrf_token, None):
@@ -1276,7 +1309,7 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         record_sign_in(row)
         kit.audit("login_success", request=request, admin_id=row["id"],
                   admin_email=row["email"], details={"passkey": True})
-        resp = JSONResponse({"redirect": landing(row)})
+        resp = JSONResponse({"redirect": landing(row, next)})
         set_session_cookie(resp, row["id"], request)
         resp.delete_cookie(passkeys.CHALLENGE_COOKIE, path="/")
         resp.delete_cookie(kit.pending_cookie)

@@ -128,6 +128,12 @@
     });
   }
 
+  // The page to open after a passkey sign-in, from the sign-in page's own
+  // address; the server accepts only a page of the tool's backoffice.
+  function returnTo() {
+    return new URLSearchParams(window.location.search).get('next') || '';
+  }
+
   function post(url, fields) {
     var body = new URLSearchParams();
     Object.keys(fields).forEach(function (k) { body.append(k, fields[k]); });
@@ -189,6 +195,7 @@
         .then(function (cred) {
           var fields = { csrf_token: csrf, credential: credentialJSON(cred) };
           if (nameInput) fields.name = nameInput.value;
+          if (mode !== 'register') fields.next = returnTo();
           return post(box.getAttribute('data-submit-url'), fields);
         })
         .then(function (data) {
@@ -277,7 +284,7 @@
 
     function signIn(cred) {
       return post(box.getAttribute('data-submit-url'),
-                  { csrf_token: csrf, credential: credentialJSON(cred) })
+                  { csrf_token: csrf, credential: credentialJSON(cred), next: returnTo() })
         .then(function (data) {
           remember();
           if (data.redirect) window.location.assign(data.redirect);

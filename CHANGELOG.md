@@ -5,6 +5,24 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
+## 1.129.0 — unreleased
+
+**The sign-in returns to the page asked for** (owner, 3 December 2026: "make
+links from session codes to the respective session details in the respective
+educator backoffices"). The hub's dashboard links each session to
+`/backoffice/login?next=<its page>`.
+
+- `account_kit.return_path(value)` accepts a page of the tool's backoffice only:
+  `/backoffice/` followed by letters, digits, "-", "_" and "/", at most 200
+  characters, no "//", and none of the sign-in, sign-out and code pages.
+  Anything else is dropped, so the address cannot lead to another site.
+- The sign-in page hands it to the tool's form as `next` (a hidden field each
+  tool's `backoffice/login.html` carries); a browser already signed in goes
+  straight there. The password step, the code step (the return address rides
+  on `/backoffice/verify?next=`) and the passkey step (`passkeys.js` sends it)
+  all land on it. A temporary password and the two-factor enrolment still come
+  first.
+
 ## 1.128.1 — 3 December 2026
 
 1.128.0 was published on the server and never activated: its matrix stopped on the

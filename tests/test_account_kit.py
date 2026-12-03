@@ -211,7 +211,8 @@ class World:
             "TOOL SIGN-IN{% if notice %} NOTICE[{{ notice }}]{% endif %}"
             "{% if error %} ERROR[{{ error }}]{% endif %}"
             '<form method="post" action="/backoffice/login">'
-            '<input type="hidden" name="csrf_token" value="{{ csrf_token }}"></form>')
+            '<input type="hidden" name="csrf_token" value="{{ csrf_token }}">'
+            '{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}</form>')
         (tmp_path / "backoffice" / "password_reset.html").write_text(
             "TOOL RESET{% if success %} DONE[{{ message }}]{% endif %}"
             "{% if error %} ERROR[{{ error }}]{% endif %} TOKEN[{{ token }}]"
@@ -1955,3 +1956,102 @@ def test_with_the_switch_a_signed_out_form_reaching_the_kit_gets_the_note(world)
     assert r.headers.get("location") != "/backoffice/login?msg=signed_out"
     assert w.client().get("/backoffice/account").headers.get("location") == \
         plain.client().get("/backoffice/account").headers.get("location")
+
+
+# ── returning to the page asked for (owner, 3 December 2026) ─────────────────
+# The hub's dashboard links each session to /backoffice/login?next=<its page>.
+
+SESSION_PAGE = "/backoffice/sessions/42"
+REFUSED_RETURNS = ("https://elsewhere.example/backoffice/x", "//elsewhere.example/backoffice/x",
+                   "/backoffice//elsewhere.example", "/backoffice/../admin", "/admin/sessions/4",
+                   "/backoffice/x?y=1", "/backoffice/x#y", "/backoffice/x\\y", "backoffice/x",
+                   "/backoffice/", "/backoffice/login", "/backoffice/logout", "/backoffice/verify",
+                   "/backoffice/" + "a" * 201, "/backoffice/x\ny", "")
+
+
+@pytest.mark.parametrize("value", REFUSED_RETURNS)
+def test_only_a_page_of_the_backoffice_is_a_return_address(value):
+    assert kit_mod.return_path(value) is None
+
+
+def test_a_page_of_the_backoffice_is_kept_as_it_is():
+    for value in (SESSION_PAGE, "/backoffice/sessions/RETNEZ", "/backoffice/results/LEGL6L",
+                  "/backoffice/sessions/AB-12/results", "/backoffice/sessions/a_b"):
+        assert kit_mod.return_path(value) == value
+
+
+def test_the_sign_in_page_carries_the_return_address_and_drops_a_foreign_one(world):
+    w = world()
+    r = w.client().get(f"/backoffice/login?next={SESSION_PAGE}")
+    assert f'name="next" value="{SESSION_PAGE}"' in r.text
+    for value in ("https://elsewhere.example/", "/backoffice//x", "/backoffice/x?y=1"):
+        r = w.client().get("/backoffice/login", params={"next": value})
+        assert r.status_code == 200 and 'name="next"' not in r.text
+
+
+def test_a_signed_in_browser_goes_straight_to_the_page_asked_for(world):
+    w = world()
+    c = w.signed_in(w.account())
+    r = c.get(f"/backoffice/login?next={SESSION_PAGE}")
+    assert r.headers["location"] == SESSION_PAGE
+    r = c.get("/backoffice/login?next=https://elsewhere.example/")
+    assert r.headers["location"] == "/backoffice/dashboard"
+
+
+def test_a_password_sign_in_lands_on_the_page_asked_for(world):
+    w = world()
+    acc = w.account()
+    r = w.client().post("/backoffice/login", data={
+        "csrf_token": "pre", "email": acc["email"], "password": PASSWORD, "next": SESSION_PAGE})
+    assert r.status_code == 303 and r.headers["location"] == SESSION_PAGE
+    r = w.client().post("/backoffice/login", data={
+        "csrf_token": "pre", "email": acc["email"], "password": PASSWORD,
+        "next": "https://elsewhere.example/"})
+    assert r.headers["location"] == "/backoffice/dashboard"
+
+
+def test_a_wrong_password_keeps_the_return_address_on_the_form(world):
+    w = world()
+    acc = w.account()
+    r = w.client().post("/backoffice/login", data={
+        "csrf_token": "pre", "email": acc["email"], "password": "wrong", "next": SESSION_PAGE})
+    assert f'name="next" value="{SESSION_PAGE}"' in r.text
+
+
+def test_a_temporary_password_still_comes_first(world):
+    w = world()
+    acc = w.account(must_change_password=1)
+    r = w.client().post("/backoffice/login", data={
+        "csrf_token": "pre", "email": acc["email"], "password": PASSWORD, "next": SESSION_PAGE})
+    assert r.headers["location"] != SESSION_PAGE
+
+
+def test_the_return_address_passes_through_the_code_prompt(world):
+    w = world()
+    acc = w.account(totp_enabled=1, totp_secret=SECRET32)
+    c = w.client()
+    r = c.post("/backoffice/login", data={
+        "csrf_token": "pre", "email": acc["email"], "password": PASSWORD, "next": SESSION_PAGE})
+    assert r.headers["location"] == f"/backoffice/verify?next={SESSION_PAGE}"
+    r = c.post(r.headers["location"],
+               data={"csrf_token": "pre", "code": twofactor.current_code(SECRET32)})
+    assert r.status_code == 303 and r.headers["location"] == SESSION_PAGE
+    c = _pending_client(w, acc)
+    r = c.post("/backoffice/verify?next=https://elsewhere.example/",
+               data={"csrf_token": "pre", "code": twofactor.current_code(SECRET32)})
+    assert r.headers["location"] == "/backoffice/dashboard"
+
+
+def test_a_passkey_sign_in_returns_to_the_page_asked_for(world):
+    from phronon_common.testing.soft_authenticator import SoftAuthenticator
+    w = world()
+    for sent, lands in ((SESSION_PAGE, SESSION_PAGE),
+                        ("https://elsewhere.example/", "/backoffice/dashboard")):
+        acc = w.account()      # one passkey each: a second sign-in in the same second is a replay
+        auth = SoftAuthenticator(origin=BASE, counts_signatures=False)
+        assert _add_passkey(w, w.signed_in(acc), acc, auth).status_code == 200
+        c = w.client()
+        opts = c.post("/backoffice/login/passkey/options", data={"csrf_token": "pre"})
+        r = c.post("/backoffice/login/passkey", data={
+            "csrf_token": "pre", "credential": auth.get(opts.text), "next": sent})
+        assert r.status_code == 200 and r.json() == {"redirect": lands}, (sent, r.text)
