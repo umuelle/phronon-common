@@ -1093,3 +1093,49 @@ input.bo-switch.bo-switch[type="checkbox"]:disabled { opacity: .5; cursor: not-a
 :where(.bo-table th.sortable-col)::after { content: "↕"; margin-left: .35rem; opacity: .35; font-size: .85em; }
 :where(.bo-table th.sortable-col.is-sorted-asc)::after { content: "↑"; opacity: 1; color: var(--bo-primary); }
 :where(.bo-table th.sortable-col.is-sorted-desc)::after { content: "↓"; opacity: 1; color: var(--bo-primary); }
+
+/* ── The controls of a table (dashboard-table.js, initAllTables) ───────────
+   Two rows above the table: rows per page with the pager, then the search
+   field with the filters beside it. The owner called the first version ugly
+   (3 December 2026): in Whiteout and Controversy Generator the two filters
+   were bare fields, each across the whole page on a line of its own, because
+   those tools give every select the page's width and this sheet had said
+   nothing else. So every measure a field needs stands here, under two
+   classes, where a tool's bare `select` or `.field select` rule cannot reach;
+   the model is the Items page of Controversy Generator. */
+.table-tools { display: flex; flex-direction: column; gap: .6rem; margin: 0 0 .75rem; }
+.table-tools .table-tools__row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0; }
+.table-tools .table-tools__row--top { justify-content: space-between; min-height: 2.25rem; }
+.table-tools .table-tools__size {
+  display: inline-flex; align-items: center; gap: .5rem; margin: 0; font-size: .9rem; font-weight: 400;
+  color: var(--bo-text, #1f2933); text-transform: none; letter-spacing: 0; white-space: nowrap;
+}
+.table-tools .table-tools__search,
+.table-tools select.table-tools__select {
+  box-sizing: border-box; height: 2.5rem; min-height: 0; margin: 0; padding: 0 .75rem;
+  font: inherit; font-size: .9rem; line-height: 1.3; color: var(--bo-text, #1f2933);
+  background-color: var(--bo-surface, #fff); border: 1px solid var(--bo-border, #cfd4da);
+  border-radius: var(--radius-sm, 8px); box-shadow: none; max-width: none; min-width: 0;
+}
+.table-tools .table-tools__search { flex: 1 1 16rem; width: auto; max-width: 26rem; }
+.table-tools select.table-tools__select {
+  flex: 0 1 12rem; width: auto; padding-right: 2rem; cursor: pointer; text-overflow: ellipsis;
+  -webkit-appearance: none; -moz-appearance: none; appearance: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path fill='none' stroke='%23555' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round' d='M1.5 1.5l4.5 4.5 4.5-4.5'/></svg>");
+  background-repeat: no-repeat; background-position: right .7rem center; background-size: 12px 8px;
+}
+.table-tools select.table-tools__select--size { flex: 0 0 auto; width: 5rem; height: 2.25rem; }
+.table-tools .table-tools__search:focus,
+.table-tools select.table-tools__select:focus {
+  outline: 2px solid var(--bo-primary, #0F1B2D); outline-offset: 1px; border-color: var(--bo-primary, #0F1B2D);
+}
+.table-tools .table-tools__pager { margin: 0; gap: .5rem; font-size: .9rem; }
+.table-tools .table-tools__pager:empty { display: none; }
+/* A header that sorts stays on one line, and so does a date: "Last login"
+   and its date each broke into two lines on the shared Users page. */
+.bo-table th.sortable-col, .bo-table td.col-date { white-space: nowrap; }
+@media (max-width: 640px) {
+  .table-tools .table-tools__search { flex-basis: 100%; max-width: none; }
+  .table-tools select.table-tools__select { flex: 1 1 40%; }
+  .table-tools select.table-tools__select--size { flex: 0 0 auto; }
+}

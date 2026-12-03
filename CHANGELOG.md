@@ -5,6 +5,32 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
+## 1.127.0 — 3 December 2026
+
+**The table controls look like a part of the page** (owner, 3 December 2026,
+an hour after 1.126.0, with screenshots of the Users page in Whiteout and
+Controversy Generator: "the filtering is ugly. make it like the filtering for
+items in controversygenerator").
+
+- `dashboard-table.js`, `initAllTables`: the controls stand in two rows above
+  the table: "Show: [25] per page" with "Showing 1–25 of 82" and the pager,
+  then the search field with the filters beside it, all of one height. A
+  filter's first entry reads "All roles", "All statuses" (`data-filter-all`
+  on the header says it otherwise). The line "Click a column header to sort."
+  is gone; the arrows say it.
+- `backoffice-core.css`: `.table-tools`, every measure of those fields under
+  two classes. In 1.126.0 the filters had borrowed `.table-page-size`, which
+  sets no width, so a tool's bare `select { width: 100% }` made each one a
+  line of its own across the page.
+- A column whose cells hold a list filters by any one entry:
+  `<th data-filter="list">` (comma-separated cells; a post's keywords in The
+  Ultimate Case Guide).
+- The shared Users page: a header that sorts and the date of the last login
+  stay on one line.
+- `tests/test_tables_default_browser.py` measures the row in Chromium and
+  WebKit under a tool sheet that says `select { width: 100% }`.
+
+
 ## 1.126.0 — 3 December 2026
 
 **Search, sorting, filters and rows per page are the default for every

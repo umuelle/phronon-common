@@ -33,6 +33,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "dashboard-table.js"
+SHEET = Path(__file__).resolve().parent.parent / "backoffice-core.css"
+#: What Whiteout and Controversy Generator say about every field of a page.
+TOOL_SHEET = "input[type=search], select { width: 100%; padding: .5rem .75rem; border: 1.5px solid #999; }\n"
 TEMPLATE = Path(__file__).resolve().parent.parent / "account_templates" / "users.html"
 BROWSER_VENV_PY = Path.home() / ".local/phronon-browser/venv/bin/python"
 CSP = "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'"
@@ -83,6 +86,15 @@ PAGES = {
     "/all": _page(_plain("orders-table") + _plain("totals-table", ' data-table="sort"')
                   + _plain("fixed-table", ' data-table="plain"'), foot=ENGINE.format(" defer") + ALL),
     "/not-asked": _page(_plain("orders-table"), foot=ENGINE.format(" defer")),
+    # The look: a tool's own rule for every select, then the shared sheet.
+    "/look": _page(_users_table(), head='<link rel="stylesheet" href="/tool.css"><link rel="stylesheet" href="/backoffice-core.css">',
+                   foot=ENGINE.format(" defer")),
+    # A column whose cells hold a list (a post's keywords).
+    "/list": _page('<div class="bo-table-wrap"><table class="bo-table" id="posts-table"><thead><tr><th>Title</th>'
+                   '<th data-filter="list">Keywords</th></tr></thead><tbody>'
+                   '<tr><td>One</td><td>AI, case teaching</td></tr><tr><td>Two</td><td>case writing</td></tr>'
+                   '<tr><td>Three</td><td>AI</td></tr><tr><td>Four</td><td></td></tr></tbody></table></div>',
+                   foot=ENGINE.format(" defer") + ALL),
 }
 
 
@@ -97,6 +109,10 @@ class _Handler(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802 (http.server's name)
         if self.path == "/dashboard-table.js":
             self._send(200, SCRIPT.read_bytes(), "text/javascript")
+        elif self.path == "/backoffice-core.css":
+            self._send(200, SHEET.read_bytes(), "text/css")
+        elif self.path == "/tool.css":
+            self._send(200, TOOL_SHEET.encode(), "text/css")
         elif self.path == "/old-local.js":
             self._send(200, OLD_LOCAL.encode(), "text/javascript")
         elif self.path == "/all-local.js":
@@ -160,6 +176,18 @@ def run_probe() -> dict:
                 page.wait_for_timeout(250)
                 seen["/not-asked"] = dict(page.evaluate(COUNTS + "('orders-table')"),
                                           rows=page.locator(SHOWN.format("orders-table")).count())
+                page.set_viewport_size({"width": 1280, "height": 800})
+                page.goto(base + "/look")
+                page.wait_for_timeout(250)
+                seen["/look"] = page.evaluate("""(() => { const b = id => { const r = document.getElementById(id).getBoundingClientRect();
+                    return {top: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height)}; };
+                  return {search: b('users-search'), role: b('users-filter-0'), status: b('users-filter-1'), size: b('users-page-size'),
+                          all: [...document.querySelectorAll('#users-filter-0 option, #users-filter-1 option')].filter(o => !o.value).map(o => o.textContent)}; })()""")
+                page.goto(base + "/list")
+                page.wait_for_timeout(250)
+                options = page.evaluate("[...document.querySelectorAll('#posts-filter-0 option')].map(o => o.textContent)")
+                page.select_option("#posts-filter-0", "AI")
+                seen["/list"] = {"options": options, "with_ai": page.locator(SHOWN.format("posts-table")).count()}
                 seen["errors"] = errors
                 report[engine.name] = seen
                 browser.close()
@@ -216,6 +244,25 @@ def test_one_line_gives_every_table_of_a_page_its_controls():
 def test_a_table_that_does_not_ask_is_left_alone_without_that_line():
     for engine, seen in _seen().items():
         assert seen["/not-asked"] == {"search": 0, "filters": 0, "sizes": 0, "sortable": 0, "rows": 30}, (engine, seen)
+
+
+def test_the_controls_stand_in_one_row_whatever_a_tool_says_about_selects():
+    """Owner, 3 December 2026: "the filtering is ugly". In Whiteout and
+    Controversy Generator each filter was a bare field across the whole page
+    on a line of its own; the model is Controversy Generator's Items page."""
+    for engine, seen in _seen().items():
+        look = seen["/look"]
+        assert look["role"]["top"] == look["status"]["top"], (engine, look)
+        assert abs(look["search"]["top"] - look["role"]["top"]) <= 1, (engine, look)
+        assert look["search"]["height"] == look["role"]["height"] == look["status"]["height"], (engine, look)
+        assert look["role"]["width"] < 320 and look["status"]["width"] < 320, (engine, look)
+        assert look["size"]["width"] < 120 and look["size"]["top"] < look["search"]["top"], (engine, look)
+        assert look["all"] == ["All roles", "All statuses"], (engine, look)
+
+
+def test_a_column_of_lists_filters_by_any_one_of_its_entries():
+    for engine, seen in _seen().items():
+        assert seen["/list"] == {"options": ["All keywords", "AI", "case teaching", "case writing"], "with_ai": 2}, (engine, seen["/list"])
 
 
 def test_no_page_raised_an_error():

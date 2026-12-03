@@ -233,7 +233,9 @@ it in its back-office base template followed by its own
 
 Every `<table class="bo-table" id="…-table">` then has a search field, headers
 that sort on a click, and a choice of rows per page; a `<th data-filter>` adds
-a filter for that column's values; `data-table="sort"` on a table of a few
+a filter for that column's values (`data-filter="list"` where a cell holds
+several, separated by commas; `data-filter-all="All authors"` words the first
+entry); `data-table="sort"` on a table of a few
 fixed rows (totals) keeps the sorting and leaves the fields away;
 `data-table="plain"` leaves a table alone; `<td data-sort-value="…">` says what
 a cell sorts by where its text would sort wrongly (a date written in words).

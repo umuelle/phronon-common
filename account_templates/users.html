@@ -82,7 +82,7 @@
         {% else %}<span class="state-badge state-badge--closed">inactive</span>{% endif %}
       </td>
       {% if users_kit.owns_sessions %}<td class="col-narrow">{{ u.sessions }}</td>{% endif %}
-      <td class="col-narrow">{{ u.last_login_at.strftime('%Y-%m-%d') if u.last_login_at else 'never' }}</td>
+      <td class="col-narrow col-date">{{ u.last_login_at.strftime('%Y-%m-%d') if u.last_login_at else 'never' }}</td>
       <td class="col-actions">
         <div class="row-actions">
           {% if u.is_self %}

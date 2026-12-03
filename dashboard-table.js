@@ -86,8 +86,10 @@ function initSortableTable(tableId, searchId, searchKeys, options) {
   // is-test, which is why it had kept a private re-implementation: search
   // alone could not express it.
   const filters = ((options && options.filters) || [])
-    .map(f => ({ el: document.getElementById(f.selectId), key: f.key }))
+    .map(f => ({ el: document.getElementById(f.selectId), key: f.key, list: !!f.list }))
     .filter(f => f.el);
+
+  function listOf(text) { return text.split(',').map(v => v.trim()).filter(v => v !== ''); }
 
   let pageSize = pageSizeSelect ? (parseInt(pageSizeSelect.value) || 0) : 0;
   let page = 1;
@@ -102,7 +104,10 @@ function initSortableTable(tableId, searchId, searchKeys, options) {
       // whose values are "0" and "1" — "is this a test class?" — would treat
       // "0" as "no filter selected" and silently show everything.
       for (const f of filters) {
-        if (f.el.value !== '' && String(row.dataset[f.key]) !== f.el.value) {
+        if (f.el.value === '') continue;
+        // A cell that holds a list (a post's keywords): any one of them.
+        if (f.list ? listOf(String(row.dataset[f.key] || '')).indexOf(f.el.value) === -1
+                   : String(row.dataset[f.key]) !== f.el.value) {
           return false;
         }
       }
@@ -229,6 +234,15 @@ function initAllTables(foreignTables, selector) {
     return node;
   }
 
+  // "Role" -> "roles", "Status" -> "statuses", "Category" -> "categories", "Keywords" -> "keywords".
+  function plural(label) {
+    var w = label.toLowerCase();
+    if (/(ss|us|x|ch|sh)$/.test(w)) return w + 'es';
+    if (/s$/.test(w)) return w;                       // "Keywords" already is
+    if (/[^aeiou]y$/.test(w)) return w.slice(0, -1) + 'ies';
+    return w + 's';
+  }
+
   function words(node) { return (node.textContent || '').replace(/\s+/g, ' ').trim(); }
 
   function cellValue(td, isFilter) {
@@ -274,41 +288,58 @@ function initAllTables(foreignTables, selector) {
       th.dataset.sortKey = key;
       th.classList.add('sortable-col');
       keys.push(key);
-      if (isFilter && mode === 'full') filters.push({ key: key, label: label, values: values });
+      if (isFilter && mode === 'full') {
+        var isList = th.getAttribute('data-filter') === 'list';
+        if (isList) {
+          values = values.join(',').split(',').map(function (v) { return v.trim(); });
+        }
+        filters.push({ key: key, label: label, values: values, list: isList,
+                       all: th.getAttribute('data-filter-all') || 'All ' + plural(label) });
+      }
     });
 
     if (mode !== 'full') { initSortableTable(table.id, null, null, { fromAll: true }); return; }
 
+    // The controls, in two rows above the table (owner, 3 December 2026, from
+    // the Items page of Controversy Generator): rows per page with the pager,
+    // then the search field with the filters beside it, all of one height.
+    // Their look is backoffice-core.css (.table-tools); it does not lean on a
+    // tool's own rules for form fields.
     var wrap = table.closest('.bo-table-wrap') || table;
-    var controls = el('div', { 'class': 'table-controls' });
-    controls.appendChild(el('input', { type: 'search', id: prefix + '-search', 'class': 'table-search',
-      placeholder: 'Search this table…', 'aria-label': 'Search this table', autocomplete: 'off' }));
     var options = { pageSizeId: prefix + '-page-size', paginationId: prefix + '-pagination', filters: [], fromAll: true };
-    filters.forEach(function (f, n) {
-      var select = el('select', { id: prefix + '-filter-' + n, 'class': 'table-page-size', 'aria-label': 'Filter by ' + f.label.toLowerCase() });
-      select.appendChild(el('option', { value: '' }, f.label + ': all'));
-      f.values.filter(function (v, at, all) { return v !== '' && all.indexOf(v) === at; }).sort().forEach(function (v) {
-        select.appendChild(el('option', { value: v }, v));
-      });
-      controls.appendChild(select);
-      options.filters.push({ selectId: select.id, key: f.key });
-    });
-    var sizeLabel = el('label', { 'class': 'table-page-size-label' }, 'Show ');
-    var size = el('select', { id: options.pageSizeId, 'class': 'table-page-size' });
+    var tools = el('div', { 'class': 'table-tools' });
+    var top = el('div', { 'class': 'table-tools__row table-tools__row--top' });
+    var sizeLabel = el('label', { 'class': 'table-tools__size' }, 'Show: ');
+    var size = el('select', { id: options.pageSizeId, 'class': 'table-tools__select table-tools__select--size' });
     PAGE_SIZES.forEach(function (n) {
       var option = el('option', { value: String(n) }, n ? String(n) : 'All');
       if (n === DEFAULT_PAGE_SIZE) option.selected = true;
       size.appendChild(option);
     });
     sizeLabel.appendChild(size);
-    controls.appendChild(sizeLabel);
-    controls.appendChild(el('span', { 'class': 'table-search__hint' }, 'Click a column header to sort.'));
-    wrap.parentNode.insertBefore(controls, wrap);
+    sizeLabel.appendChild(document.createTextNode(' per page'));
+    top.appendChild(sizeLabel);
+    top.appendChild(el('div', { 'class': 'table-pagination table-tools__pager', id: options.paginationId }));
+    tools.appendChild(top);
+    var find = el('div', { 'class': 'table-tools__row' });
+    find.appendChild(el('input', { type: 'search', id: prefix + '-search', 'class': 'table-tools__search',
+      placeholder: 'Search this table…', 'aria-label': 'Search this table', autocomplete: 'off' }));
+    filters.forEach(function (f, n) {
+      var select = el('select', { id: prefix + '-filter-' + n, 'class': 'table-tools__select', 'aria-label': 'Filter by ' + f.label.toLowerCase() });
+      select.appendChild(el('option', { value: '' }, f.all));
+      f.values.filter(function (v, at, all) { return v !== '' && v !== '—' && all.indexOf(v) === at; }).sort(function (a, b) {
+        return a.localeCompare(b, undefined, { sensitivity: 'base' });
+      }).forEach(function (v) {
+        select.appendChild(el('option', { value: v }, v));
+      });
+      find.appendChild(select);
+      options.filters.push({ selectId: select.id, key: f.key, list: f.list });
+    });
+    tools.appendChild(find);
+    wrap.parentNode.insertBefore(tools, wrap);
     var empty = el('p', { 'class': 'table-empty-msg', id: prefix + '-empty-msg', role: 'status' }, 'Nothing in this table matches.');
     empty.hidden = true;
-    var pages = el('div', { 'class': 'table-pagination', id: options.paginationId });
-    wrap.parentNode.insertBefore(pages, wrap.nextSibling);
-    wrap.parentNode.insertBefore(empty, pages);
+    wrap.parentNode.insertBefore(empty, wrap.nextSibling);
     initSortableTable(table.id, prefix + '-search', keys, options);
   }
 
