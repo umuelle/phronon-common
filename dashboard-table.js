@@ -31,6 +31,26 @@
  *   filters      — [{selectId, key}, …]: each <select> narrows the table to
  *                  rows whose data-{key} equals its value. An empty value
  *                  means "no filter".
+ *
+ * THE DEFAULT FOR A NEW PROJECT (owner, 3 December 2026: "whenever we do any
+ * project that uses phronon commons, this should be the default for all
+ * tables"): `initAllTables()`, at the foot of this file. A tool whose
+ * dashboard-table-local.js is the one line `initAllTables();` gives EVERY
+ * table.bo-table of its back office search, sorting, filters and rows per
+ * page, with no markup written by hand:
+ *
+ *   <table class="bo-table" id="…-table">       search, sorting, rows per page
+ *   <table class="bo-table" data-table="sort">  sorting only (a few fixed rows)
+ *   <table class="bo-table" data-table="plain"> left alone
+ *   <th data-filter>                            a filter for this column
+ *   <th data-sort="number|date|text">           how the column sorts (found
+ *                                               from its cells when not given)
+ *   <td data-sort-value="2026-12-03">           what the cell sorts by
+ *
+ * It builds the controls and the rows' data and then calls initSortableTable,
+ * so there is one engine. A table that already has its search field written
+ * in the template is left to the tool's own initSortableTable call. First
+ * used by The Ultimate Case Guide, where it was written.
  */
 'use strict';
 
@@ -182,4 +202,107 @@ function initSortableTable(tableId, searchId, searchKeys, options) {
   }
 
   render();
+}
+
+// --- Every table of a back office, by default -------------------------------
+function initAllTables(foreignTables) {
+  // Tables the tool does not draw itself: what the attributes would say, by
+  // the table's id and its headers' words. The shared Users page is known.
+  var FOREIGN = Object.assign({ 'users-table': { filters: ['Role', 'Status'] } }, foreignTables || {});
+  var PAGE_SIZES = [10, 25, 50, 100, 0];
+  var DEFAULT_PAGE_SIZE = 25;
+  var made = 0;
+
+  function el(tag, attrs, text) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+    if (text != null) node.textContent = text;
+    return node;
+  }
+
+  function words(node) { return (node.textContent || '').replace(/\s+/g, ' ').trim(); }
+
+  function cellValue(td, isFilter) {
+    if (td.dataset.sortValue != null) return td.dataset.sortValue;
+    if (isFilter) {
+      var badge = td.querySelector('.state-badge, .role-badge');
+      if (badge) return words(badge);
+    }
+    return words(td);
+  }
+
+  function wire(table) {
+    var mode = table.dataset.table || 'full';
+    var tbody = table.tBodies[0];
+    var head = table.tHead && table.tHead.rows[0];
+    if (mode === 'plain' || !tbody || !head || table.dataset.tableWired) return;
+    // A table whose controls stand in the template is the tool's own to wire.
+    if (table.id && document.getElementById(table.id.replace(/-table$/, '-search'))) return;
+    table.dataset.tableWired = '1';
+    if (!table.id || !/-table$/.test(table.id)) table.id = (table.id || 'bo' + (++made)) + '-table';
+    var prefix = table.id.replace(/-table$/, '');
+    var foreign = FOREIGN[table.id] || {};
+    var rows = Array.prototype.slice.call(tbody.rows);
+    var keys = [];
+    var filters = [];
+
+    Array.prototype.forEach.call(head.cells, function (th, i) {
+      var label = words(th);
+      if (!label || th.classList.contains('col-check') || th.classList.contains('col-actions')) return;
+      var key = 'c' + i;
+      var isFilter = th.hasAttribute('data-filter') || (foreign.filters || []).indexOf(label) !== -1;
+      var values = rows.map(function (row) {
+        var td = row.cells[i];
+        var value = td ? cellValue(td, isFilter) : '';
+        row.dataset[key] = value;
+        return value;
+      });
+      if (!th.dataset.sort) {
+        var filled = values.filter(function (v) { return v !== '' && v !== '—' && v !== 'never'; });
+        th.dataset.sort = filled.length && filled.every(function (v) { return /^-?[\d.,]+$/.test(v); }) ? 'number'
+          : filled.length && filled.every(function (v) { return /^\d{4}-\d{2}(-\d{2})?/.test(v); }) ? 'date' : 'text';
+      }
+      th.dataset.sortKey = key;
+      th.classList.add('sortable-col');
+      keys.push(key);
+      if (isFilter && mode === 'full') filters.push({ key: key, label: label, values: values });
+    });
+
+    if (mode !== 'full') { initSortableTable(table.id); return; }
+
+    var wrap = table.closest('.bo-table-wrap') || table;
+    var controls = el('div', { 'class': 'table-controls' });
+    controls.appendChild(el('input', { type: 'search', id: prefix + '-search', 'class': 'table-search',
+      placeholder: 'Search this table…', 'aria-label': 'Search this table', autocomplete: 'off' }));
+    var options = { pageSizeId: prefix + '-page-size', paginationId: prefix + '-pagination', filters: [] };
+    filters.forEach(function (f, n) {
+      var select = el('select', { id: prefix + '-filter-' + n, 'class': 'table-page-size', 'aria-label': 'Filter by ' + f.label.toLowerCase() });
+      select.appendChild(el('option', { value: '' }, f.label + ': all'));
+      f.values.filter(function (v, at, all) { return v !== '' && all.indexOf(v) === at; }).sort().forEach(function (v) {
+        select.appendChild(el('option', { value: v }, v));
+      });
+      controls.appendChild(select);
+      options.filters.push({ selectId: select.id, key: f.key });
+    });
+    var sizeLabel = el('label', { 'class': 'table-page-size-label' }, 'Show ');
+    var size = el('select', { id: options.pageSizeId, 'class': 'table-page-size' });
+    PAGE_SIZES.forEach(function (n) {
+      var option = el('option', { value: String(n) }, n ? String(n) : 'All');
+      if (n === DEFAULT_PAGE_SIZE) option.selected = true;
+      size.appendChild(option);
+    });
+    sizeLabel.appendChild(size);
+    controls.appendChild(sizeLabel);
+    controls.appendChild(el('span', { 'class': 'table-search__hint' }, 'Click a column header to sort.'));
+    wrap.parentNode.insertBefore(controls, wrap);
+    var empty = el('p', { 'class': 'table-empty-msg', id: prefix + '-empty-msg', role: 'status' }, 'Nothing in this table matches.');
+    empty.hidden = true;
+    var pages = el('div', { 'class': 'table-pagination', id: options.paginationId });
+    wrap.parentNode.insertBefore(pages, wrap.nextSibling);
+    wrap.parentNode.insertBefore(empty, pages);
+    initSortableTable(table.id, prefix + '-search', keys, options);
+  }
+
+  function all() { Array.prototype.forEach.call(document.querySelectorAll('table.bo-table'), wire); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', all); else all();
 }

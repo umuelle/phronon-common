@@ -222,6 +222,27 @@ notice. If its readers are not to be told of the suite, its notice says
 `terms_body`, its mails pass `suite_line=False`, its pages end with its own
 footer, and it gets no hub card.
 
+## Every back-office table: search, sorting, filters, rows per page (owner, 3 December 2026)
+
+This is the default, for every table of every project, and nobody has to ask
+for it. A new project lists `dashboard-table.js` among its shared assets, loads
+it in its back-office base template followed by its own
+`static/js/dashboard-table-local.js`, and that file is one line:
+
+    initAllTables();
+
+Every `<table class="bo-table" id="…-table">` then has a search field, headers
+that sort on a click, and a choice of rows per page; a `<th data-filter>` adds
+a filter for that column's values; `data-table="sort"` on a table of a few
+fixed rows (totals) keeps the sorting and leaves the fields away;
+`data-table="plain"` leaves a table alone; `<td data-sort-value="…">` says what
+a cell sorts by where its text would sort wrongly (a date written in words).
+The shared Users page is wired with it. A table whose controls a tool wrote
+into its template (the sessions table of the eight older tools) stays that
+tool's own `initSortableTable` call. The Ultimate Case Guide was built without
+any of this, which is how the default came to be written down: the engine was
+copied into the project, and nothing said that a table must use it.
+
 ## Settings, switches and headings (owner, 25 November 2026)
 
 A setting that is on or off is a switch, in every backoffice; `server-ops/fleet_switch_check.py`

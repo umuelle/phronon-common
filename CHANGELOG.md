@@ -7,6 +7,17 @@ tool when its pin is deliberately bumped — never implicitly on the next restar
 
 ## Unreleased
 
+**Prepared, not released** (branch `session/tables-default`, 3 December 2026;
+a release needs the owner's word).
+
+- `dashboard-table.js`: `initAllTables()` gives every `table.bo-table` of a
+  back office search, sorting, filters (`<th data-filter>`) and rows per page,
+  building the controls itself and calling the same `initSortableTable`. Not
+  called by the engine: a tool opts in with one line in its
+  `dashboard-table-local.js`, so nothing changes for a tool until it does.
+  Written in The Ultimate Case Guide and moved here.
+- `NEW-TOOL.md`: the table standard is the default for a new project.
+
 
 ## 1.125.0 — 1 December 2026
 
