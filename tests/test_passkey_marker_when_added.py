@@ -128,12 +128,34 @@ class _Handler(BaseHTTPRequestHandler):
         pass
 
 
+def _reloading(e: Exception) -> bool:
+    """True for the error a read meets while the page reloads itself."""
+    return "Execution context was destroyed" in str(e)
+
+
 def _wait(page, condition) -> bool:
     for _ in range(250):
-        if condition():
-            return True
+        try:
+            if condition():
+                return True
+        except Exception as e:
+            if not _reloading(e):
+                raise
         page.wait_for_timeout(20)
     return False
+
+
+def _read(page, expression: str):
+    """Evaluate once the page has settled, reading again if it reloads meanwhile."""
+    for _ in range(50):
+        try:
+            page.wait_for_load_state()
+            return page.evaluate(expression)
+        except Exception as e:
+            if not _reloading(e):
+                raise
+            page.wait_for_timeout(20)
+    return page.evaluate(expression)
 
 
 VIEW = """(() => { const seen = e => !!e && !e.hidden && getComputedStyle(e).display !== 'none';
@@ -158,7 +180,7 @@ def _case(browser, base: str, path: str, *, cancel: bool = False) -> dict:
         _wait(page, lambda: page.evaluate(f"localStorage.getItem('{MARKER}')") == "1")
         said = "added"
     page.wait_for_timeout(300)        # the page reloads itself after a passkey was added
-    after = page.evaluate(f"localStorage.getItem('{MARKER}')")
+    after = _read(page, f"localStorage.getItem('{MARKER}')")
     page.goto(base + "/login")
     page.wait_for_timeout(300)
     result = {"before": before, "after": after, "said": said, "sign_in_page": page.evaluate(VIEW), "errors": errors}
