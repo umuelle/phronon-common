@@ -160,7 +160,11 @@ def test_a_new_account_gets_a_link_and_nobody_types_its_password(world):
     assert ("admin_created", admin["id"], str(made["id"])) == w.audits[-1][:3]
     assert w.audits[-1][3] == {"email": "ada@example.invalid", "role": "educator",
                                "invitation_sent": True}
-    assert "72 hours" in c.get(_where(r)).text
+    # The page says the mail went: this message appears only once the mail
+    # server took it (the unsent case is the next test).
+    said = c.get(_where(r)).text
+    assert "the mail with a link to set a password was sent" in said, said
+    assert "The link is valid for 72 hours." in said
 
     # The password nobody knows does not sign in; the link sets one that does.
     fresh = w.client()

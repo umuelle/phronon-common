@@ -108,7 +108,8 @@ INVITE_HOURS = 72
 #: What the list says after an action, by the code in its address. A code the
 #: page does not know is ignored, so nothing is ever rendered from the URL.
 MESSAGES = {
-    "invited": "The account was created. A link to set a password is on its way; it is valid for {hours} hours.",
+    "invited": ("The account was created and the mail with a link to set a password was sent. "
+                "The link is valid for {hours} hours."),
     "invited_unsent": ("The account was created, but the mail with the link could not be sent. "
                        "Use “Send link” in the list to try again."),
     "saved": "The changes were saved.",

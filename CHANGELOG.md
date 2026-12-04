@@ -5,6 +5,19 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
+## 1.131.0 — unreleased
+
+**The Users page says the invitation went** (owner, 4 December 2026: "it doesn't
+really confirm that the email was sent"). After "Add account" the message read
+"A link to set a password is on its way", although it only appears once the
+mail server has taken the mail. It now reads "The account was created and the
+mail with a link to set a password was sent. The link is valid for 72 hours."
+The message for a failed send is unchanged.
+
+- Tests: `test_users_kit.py` checks the new sentence on the page after an
+  invitation (it went red against the old wording).
+
+
 ## 1.130.0 — unreleased
 
 **An administrator's educator view** (owner, 4 December 2026: "add an option for
