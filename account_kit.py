@@ -97,6 +97,7 @@ from . import once as _once
 from . import passkeys
 from . import passwords as pw_policy
 from . import twofactor
+from . import view_as
 from .rate_limit import is_allowed
 
 if TYPE_CHECKING:
@@ -281,12 +282,18 @@ class AccountTables:
     #: The account table's display-name column (Polarity Profiler's is `name`).
     #: The kit's pages read the value as `account.display_name` whatever it is.
     name_column: str = "display_name"
+    #: The account table's column holding an administrator's educator view
+    #: (`phronon_common.view_as`, 1.130.0): "educator_view" in a tool that
+    #: offers the switch. None: no switch, and the kit never names the column.
+    view_column: Optional[str] = None
 
     def __post_init__(self) -> None:
         for name in (self.accounts, self.passkeys, self.passkey_owner, self.reset_tokens,
                      self.reset_token_owner, self.reset_token_spent, self.password_column,
                      self.name_column):
             _ident(name)
+        if self.view_column is not None:
+            _ident(self.view_column)
 
 
 @dataclass(frozen=True)
@@ -729,13 +736,16 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         if until is not None:
             run(f"UPDATE {T} SET locked_until=%s WHERE id=%s", (until, row["id"]))
 
+    # A new sign-in starts in admin view (owner, 4 December 2026).
+    VIEW_RESET = f", {kit.tables.view_column}=0" if kit.tables.view_column else ""
+
     def record_sign_in(row: dict) -> None:
         if kit.tables.clock is None:
-            run(f"UPDATE {T} SET failed_logins=0, locked_until=NULL, last_login_at=NOW() "
-                f"WHERE id=%s", (row["id"],))
+            run(f"UPDATE {T} SET failed_logins=0, locked_until=NULL, last_login_at=NOW()"
+                f"{VIEW_RESET} WHERE id=%s", (row["id"],))
         else:
-            run(f"UPDATE {T} SET failed_logins=0, locked_until=NULL, last_login_at=%s "
-                f"WHERE id=%s", (kit.tables.clock(), row["id"]))
+            run(f"UPDATE {T} SET failed_logins=0, locked_until=NULL, last_login_at=%s"
+                f"{VIEW_RESET} WHERE id=%s", (kit.tables.clock(), row["id"]))
 
     def landing(row: dict, wanted: Optional[str] = None) -> str:
         if row.get("must_change_password"):
@@ -756,7 +766,7 @@ def build_account_router(kit: AccountKit) -> APIRouter:
                     account=named(account),
                     must_change=bool(account.get("must_change_password")),
                     totp_enabled=bool(account.get("totp_enabled")),
-                    totp_required=twofactor.is_required(account.get("role")),
+                    totp_required=twofactor.is_required(view_as.real_role(account)),
                     passkeys=passkeys_of(account.get("id")),
                     flash=ACCOUNT_MESSAGES.get(request.query_params.get("msg", "")),
                     error=error,
@@ -765,7 +775,7 @@ def build_account_router(kit: AccountKit) -> APIRouter:
     def two_factor_page(request: Request, account: dict, *, status_code: int = 200,
                         **context: Any) -> Response:
         values: dict[str, Any] = {
-            "enabled": False, "required": twofactor.is_required(account.get("role")),
+            "enabled": False, "required": twofactor.is_required(view_as.real_role(account)),
             "secret": None, "qr_svg": None, "codes": None, "error": None,
             "replacing": False, "back_url": ACCOUNT_URL}
         values.update(context)
@@ -891,6 +901,27 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         resp.delete_cookie(kit.pending_cookie)
         resp.delete_cookie(kit.enrolment_cookie)
         return resp
+
+    # ── an administrator's educator view (owner, 4 December 2026) ───────────
+    if kit.tables.view_column:
+        VIEW_COL = kit.tables.view_column
+
+        @router.post(view_as.SWITCH_URL)
+        def switch_view(request: Request, view: str = Form(""),
+                        csrf_token: str = csrf_field()) -> Response:
+            """The navigation bar's "Switch to educator view" and "Switch to
+            admin view". Only an administrator has the switch; the view
+            lasts until switched back or until the next sign-in."""
+            account = kit.current_account(request)
+            if not account:
+                return signed_out_answer(kit, request)
+            if not kit.csrf_ok(request, csrf_token, account):
+                raise bad_csrf()
+            if not view_as.is_admin(view_as.real_role(account)) or view not in view_as.VIEWS:
+                return kit.not_an_admin(request)
+            run(f"UPDATE {T} SET {VIEW_COL}=%s WHERE id=%s",
+                (1 if view == "educator" else 0, account["id"]))
+            return redirect(DASHBOARD_URL)
 
     # ── the password-reset links ─────────────────────────────────────────────
     # Tokens are stored hashed; the raw token only ever appears in the mailed
@@ -1062,7 +1093,7 @@ def build_account_router(kit: AccountKit) -> APIRouter:
             return signed_out_answer(kit, request)
         if not kit.csrf_ok(request, csrf_token, account):
             raise bad_csrf()
-        required = twofactor.is_required(account.get("role"))
+        required = twofactor.is_required(view_as.real_role(account))
         if action == "disable":
             if required:      # admins may not switch it off
                 return redirect(TWO_FACTOR_URL)
@@ -1651,7 +1682,7 @@ def account_gate(kit: AccountKit) -> Callable[[Request, RequestResponseEndpoint]
             # authenticator could change their name and sign-in address
             # (MM-007, DB-007). The password form is that page's only use
             # during a temporary password, so that state is decided above.
-            elif (row and twofactor.is_required(row.get("role")) and not row.get("totp_enabled")
+            elif (row and twofactor.is_required(view_as.real_role(row)) and not row.get("totp_enabled")
                     and not _opens(path, ENROLMENT_OPEN)):
                 return RedirectResponse(TWO_FACTOR_URL, status_code=303)
         return await call_next(request)

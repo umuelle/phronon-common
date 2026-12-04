@@ -1,0 +1,20 @@
+{# An administrator's switch between admin view and educator view, for the
+   navigation bar's signed-in area (owner, 4 December 2026;
+   phronon_common.view_as). `account` is the signed-in row as the tool's
+   lookup returns it; nothing shows for an educator.
+   Use: {% from "account_kit/view_switch.html" import view_switch %}
+        {{ view_switch(educator, csrf_token) }} #}
+{% macro view_switch(account, csrf_token) -%}
+{#- `is defined` first: a tool may render with StrictUndefined, and an
+    educator's row or a hand-made one may lack either field. -#}
+{%- set role = account.real_role if account and account.real_role is defined and account.real_role
+               else (account.role if account and account.role is defined else '') -%}
+{%- set in_view = account.educator_view if account and account.educator_view is defined else false -%}
+{%- if (role | string | lower) == 'admin' -%}
+<form method="post" action="/backoffice/view" class="bo-nav__switch">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="view" value="{{ 'admin' if in_view else 'educator' }}">
+  <button type="submit" class="bo-nav__action">{{ 'Switch to admin view' if in_view else 'Switch to educator view' }}</button>
+</form>
+{%- endif -%}
+{%- endmacro %}

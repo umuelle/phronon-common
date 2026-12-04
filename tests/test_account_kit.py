@@ -32,7 +32,7 @@ import jinja2
 import pytest
 
 from phronon_common import account_kit as kit_mod
-from phronon_common import lockout, twofactor
+from phronon_common import lockout, twofactor, view_as
 from phronon_common.passwords import MIN_LENGTH
 from phronon_common.testing import (assert_form_asks_for_the_shared_hint,
                                     assert_form_does_not_restate_the_rule,
@@ -41,7 +41,7 @@ from phronon_common.testing import (assert_form_asks_for_the_shared_hint,
 PKG = Path(kit_mod.__file__).resolve().parent
 #: Building blocks a tool's own page imports (macros, tests/test_session_head.py);
 #: every other file in the folder is one of the kit's pages.
-PARTS = {"session_head.html", "messages.html"}
+PARTS = {"session_head.html", "messages.html", "view_switch.html"}
 TEMPLATES = sorted(p for p in kit_mod.TEMPLATE_DIR.glob("*.html") if p.name not in PARTS)
 BASE = "https://testserver"
 SECRET = "kit-test-secret-" + "0" * 32  # pragma: allowlist secret (test value)
@@ -165,7 +165,7 @@ class World:
     """The app, its tables and what it recorded. Built per test."""
 
     def __init__(self, get_db, tmp_path, clock=None, spent="used", gate=True,
-                 pw_col="password_hash", name_col="display_name", **adapter):
+                 pw_col="password_hash", name_col="display_name", view_col=None, **adapter):
         from fastapi import FastAPI, HTTPException
         from fastapi.responses import PlainTextResponse, RedirectResponse
         from fastapi.templating import Jinja2Templates
@@ -184,7 +184,8 @@ class World:
             locked_until DATETIME NULL DEFAULT NULL, last_login_at DATETIME NULL DEFAULT NULL,
             must_change_password TINYINT(1) NOT NULL DEFAULT 0,
             session_epoch INT NOT NULL DEFAULT 0, totp_secret VARCHAR(64) DEFAULT NULL,
-            totp_enabled TINYINT(1) NOT NULL DEFAULT 0, totp_backup_codes TEXT)
+            totp_enabled TINYINT(1) NOT NULL DEFAULT 0, totp_backup_codes TEXT,
+            educator_view TINYINT(1) NOT NULL DEFAULT 0)
             AUTO_INCREMENT={secrets.randbelow(10 ** 9) + 10 ** 6}""")
         self.run(f"""CREATE TABLE {self.PK} (
             id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, owner_id INT NOT NULL,
@@ -241,8 +242,9 @@ class World:
                 return None
             aid, ep = raw.split(":", 1)
             row = self.row(int(aid))
-            return (row if row and str(row["session_epoch"]) == ep and row["is_active"]
-                    else None)
+            live = row if row and str(row["session_epoch"]) == ep and row["is_active"] else None
+            # A tool offering the educator view applies it to its lookup (view_as).
+            return view_as.apply(live) if view_col else live
 
         def set_session(resp, aid):
             resp.set_cookie("kit_session", f"{aid}:{self.row(aid)['session_epoch']}")
@@ -294,7 +296,8 @@ class World:
                                          passkey_owner="owner_id", reset_tokens=self.RT,
                                          reset_token_owner="holder_id",
                                          reset_token_spent=spent, clock=clock,
-                                         password_column=pw_col, name_column=name_col),
+                                         password_column=pw_col, name_column=name_col,
+                                         view_column=view_col),
             current_account=current,
             signed_out=lambda request: RedirectResponse("/backoffice/login", status_code=303),
             pending_account=pending, pending_cookie="kit_pending",
@@ -2055,3 +2058,91 @@ def test_a_passkey_sign_in_returns_to_the_page_asked_for(world):
         r = c.post("/backoffice/login/passkey", data={
             "csrf_token": "pre", "credential": auth.get(opts.text), "next": sent})
         assert r.status_code == 200 and r.json() == {"redirect": lands}, (sent, r.text)
+
+
+# ── an administrator's educator view (owner, 4 December 2026; 1.130.0) ──────
+
+@pytest.mark.parametrize("role, educator", [("admin", "educator"), ("ADMIN", "EDUCATOR")])
+def test_educator_view_turns_an_administrator_into_an_educator(role, educator):
+    row = {"id": 1, "role": role, "educator_view": 1}
+    seen = view_as.apply(row)
+    assert seen["role"] == educator and seen["educator_view"] is True
+    assert view_as.real_role(seen) == role
+    assert view_as.apply({**row, "educator_view": 0}) == {**row, "educator_view": 0}
+    plain = {"id": 2, "role": educator.lower(), "educator_view": 1}
+    assert view_as.apply(plain) == plain and view_as.apply(None) is None
+
+
+def test_a_tool_without_the_column_has_no_switch(world):
+    w = world()
+    assert view_as.SWITCH_URL not in {r.path for r in w.router.routes}
+    acc = w.account(role="admin", totp_enabled=1, totp_secret=SECRET32)
+    assert w.signed_in(acc).post(view_as.SWITCH_URL, data={"csrf_token": _tok(acc),
+                                                           "view": "educator"}).status_code == 404
+
+
+def _switch(w, acc, view, token=None):
+    return w.signed_in(acc).post(view_as.SWITCH_URL, data={
+        "csrf_token": token if token is not None else _tok(acc), "view": view})
+
+
+def test_an_administrator_switches_to_educator_view_and_back(world):
+    w = world(view_col="educator_view")
+    acc = w.account(role="admin", totp_enabled=1, totp_secret=SECRET32)
+    r = _switch(w, acc, "educator")
+    assert r.status_code == 303 and r.headers["location"] == "/backoffice/dashboard"
+    assert w.row(acc["id"])["educator_view"] == 1
+    r = _switch(w, acc, "admin")
+    assert r.status_code == 303 and w.row(acc["id"])["educator_view"] == 0
+
+
+def test_only_an_administrator_has_the_switch(world):
+    w = world(view_col="educator_view")
+    edu = w.account(role="educator")
+    assert _switch(w, edu, "educator").status_code == 403
+    assert w.row(edu["id"])["educator_view"] == 0
+    adm = w.account(role="admin", totp_enabled=1, totp_secret=SECRET32)
+    assert _switch(w, adm, "educator", token="acct-0").status_code == 400   # not its token
+    assert _switch(w, adm, "everything").status_code == 403
+    assert w.row(adm["id"])["educator_view"] == 0
+    signed_out = w.client().post(view_as.SWITCH_URL, data={"csrf_token": "pre",
+                                                           "view": "educator"})
+    assert signed_out.status_code == 303 and signed_out.headers["location"] == "/backoffice/login"
+
+
+def test_a_new_sign_in_starts_in_admin_view(world):
+    w = world(view_col="educator_view")
+    acc = w.account(role="admin", totp_enabled=0, educator_view=1)
+    c = w.client()
+    r = c.post("/backoffice/login", data={"csrf_token": "pre", "email": acc["email"],
+                                          "password": PASSWORD})
+    assert r.status_code == 303
+    assert w.row(acc["id"])["educator_view"] == 0
+
+
+def test_two_factor_stays_required_of_an_administrator_in_educator_view(world):
+    w = world(view_col="educator_view")
+    acc = w.account(role="admin", totp_enabled=1, totp_secret=SECRET32, educator_view=1)
+    r = w.signed_in(acc).post("/backoffice/two-factor",
+                              data={"csrf_token": _tok(acc), "action": "disable",
+                                    "current_password": PASSWORD})
+    assert r.status_code == 303
+    assert w.row(acc["id"])["totp_enabled"] == 1
+    # And the administrator can still switch back from there.
+    assert _switch(w, acc, "admin").status_code == 303
+    assert w.row(acc["id"])["educator_view"] == 0
+
+
+def test_the_navigation_switch_names_the_other_view():
+    # StrictUndefined, as Controversy Generator renders: a row without
+    # `real_role` or `educator_view` must not break the bar.
+    env = jinja2.Environment(loader=jinja2.FileSystemLoader(str(kit_mod.TEMPLATE_DIR)),
+                             undefined=jinja2.StrictUndefined)
+    macro = env.get_template("view_switch.html").module.view_switch
+    admin = str(macro({"role": "admin"}, "tok"))
+    assert 'action="/backoffice/view"' in admin and 'value="educator"' in admin
+    assert "Switch to educator view" in admin and 'value="tok"' in admin
+    viewing = str(macro(view_as.apply({"role": "ADMIN", "educator_view": 1}), "tok"))
+    assert "Switch to admin view" in viewing and 'value="admin"' in viewing
+    assert str(macro({"role": "educator"}, "tok")).strip() == ""
+    assert str(macro(None, "tok")).strip() == ""

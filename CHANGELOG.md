@@ -5,6 +5,34 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
+## 1.130.0 — unreleased
+
+**An administrator's educator view** (owner, 4 December 2026: "add an option for
+the admin to switch to educator view … with blue nav bar, without all the
+functions only available to admins, but with an option to switch to admin
+view"). New `phronon_common.view_as`: `apply(row)` turns an administrator whose
+`educator_view` column is 1 into an educator (role in the tool's own spelling,
+`real_role` and `educator_view` kept on the row); `real_role(row)` reads the
+account's own role.
+
+- The account kit offers `POST /backoffice/view` (`view` = educator | admin)
+  when the tool names the column (`AccountTables.view_column`, default None:
+  no route, and the kit never names the column). Only an administrator may
+  switch; the view lasts until switched back, and every completed sign-in
+  (password, code, passkey) sets it back to admin view.
+- Two-factor stays required of an administrator in either view: the kit reads
+  `view_as.real_role` wherever the role decides it (account page, enrolment,
+  switching it off, the gate).
+- `account_kit/view_switch.html`: the navigation bar's macro,
+  `{{ view_switch(account, csrf_token) }}`: "Switch to educator view" or
+  "Switch to admin view" for an administrator, nothing for an educator.
+- Tests: `test_account_kit.py` (the switch, who may use it, the reset at
+  sign-in, two-factor in educator view, the macro).
+- `testing/educator_view.py`: `assert_the_educator_view` for each tool's own
+  suite (the bar, the dashboard's sessions and its Educator column, the Users
+  page refused, the way back), with `make_account`, `signed_in` and
+  `read_view`.
+
 ## 1.129.0 — 4 December 2026
 
 **The sign-in returns to the page asked for** (owner, 3 December 2026: "make
