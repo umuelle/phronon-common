@@ -736,16 +736,13 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         if until is not None:
             run(f"UPDATE {T} SET locked_until=%s WHERE id=%s", (until, row["id"]))
 
-    # A new sign-in starts in admin view (owner, 4 December 2026).
-    VIEW_RESET = f", {kit.tables.view_column}=0" if kit.tables.view_column else ""
-
     def record_sign_in(row: dict) -> None:
         if kit.tables.clock is None:
-            run(f"UPDATE {T} SET failed_logins=0, locked_until=NULL, last_login_at=NOW()"
-                f"{VIEW_RESET} WHERE id=%s", (row["id"],))
+            run(f"UPDATE {T} SET failed_logins=0, locked_until=NULL, last_login_at=NOW() "
+                "WHERE id=%s", (row["id"],))
         else:
-            run(f"UPDATE {T} SET failed_logins=0, locked_until=NULL, last_login_at=%s"
-                f"{VIEW_RESET} WHERE id=%s", (kit.tables.clock(), row["id"]))
+            run(f"UPDATE {T} SET failed_logins=0, locked_until=NULL, last_login_at=%s "
+                "WHERE id=%s", (kit.tables.clock(), row["id"]))
 
     def landing(row: dict, wanted: Optional[str] = None) -> str:
         if row.get("must_change_password"):

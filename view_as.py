@@ -3,8 +3,8 @@
 An administrator can switch a tool to "educator view": the navigation bar
 turns the educators' colour, the administrator's pages and powers go, and the
 dashboard lists only the account's own sessions, exactly as an educator sees
-the tool. "Switch to admin view" turns it back, and every new sign-in starts
-in admin view. The choice is a column of the account row in each tool
+the tool. "Switch to admin view" turns it back; the view chosen stays across
+signing out and in. The choice is a column of the account row in each tool
 (`admins.educator_view`), so it needs no cookie of its own.
 
 A tool applies `apply` to the row its sign-in lookup returns, after the

@@ -7,6 +7,16 @@ tool when its pin is deliberately bumped — never implicitly on the next restar
 
 ## 1.131.0 — unreleased
 
+**The view an administrator chose stays after signing out and in** (owner,
+4 December 2026: "keep the view"). Until now every completed sign-in set
+`educator_view` back to admin view; the kit no longer touches the column at
+sign-in, so the view lasts until "Switch to admin view" or "Switch to
+educator view" changes it. No tool needs a change.
+
+- Tests: `test_account_kit.py::test_the_view_outlasts_signing_out_and_in`
+  replaces `test_a_new_sign_in_starts_in_admin_view` (it goes red if the reset
+  comes back).
+
 **The Users page says the invitation went** (owner, 4 December 2026: "it doesn't
 really confirm that the email was sent"). After "Add account" the message read
 "A link to set a password is on its way", although it only appears once the

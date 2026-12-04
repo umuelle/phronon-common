@@ -2110,14 +2110,16 @@ def test_only_an_administrator_has_the_switch(world):
     assert signed_out.status_code == 303 and signed_out.headers["location"] == "/backoffice/login"
 
 
-def test_a_new_sign_in_starts_in_admin_view(world):
+def test_the_view_outlasts_signing_out_and_in(world):
+    """Owner, 4 December 2026: the view an administrator chose stays after
+    signing out and in again, until switched back."""
     w = world(view_col="educator_view")
     acc = w.account(role="admin", totp_enabled=0, educator_view=1)
     c = w.client()
     r = c.post("/backoffice/login", data={"csrf_token": "pre", "email": acc["email"],
                                           "password": PASSWORD})
     assert r.status_code == 303
-    assert w.row(acc["id"])["educator_view"] == 0
+    assert w.row(acc["id"])["educator_view"] == 1
 
 
 def test_two_factor_stays_required_of_an_administrator_in_educator_view(world):
