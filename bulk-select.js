@@ -31,8 +31,17 @@ function initBulkSelect(cfg) {
   const tbody     = table.querySelector('tbody');
   const selectAll = table.querySelector('.bulk-select-all');
 
+  // Only the rows a person sees count (owner, 11 December 2026: "Select
+  // all" on a page of 25 offered to delete 104). A row that the table's
+  // search, filter or rows per page hides is not ticked by the header box,
+  // not counted and not acted on, and it loses its tick when it is hidden.
+  function shown(cb) {
+    const row = cb.closest('tr');
+    return !!row && !row.hidden && row.style.display !== 'none' && row.getClientRects().length > 0;
+  }
+
   function getCbs() {
-    return Array.from(tbody.querySelectorAll('input.bulk-cb:not([disabled])'));
+    return Array.from(tbody.querySelectorAll('input.bulk-cb:not([disabled])')).filter(shown);
   }
 
   function update() {
@@ -120,6 +129,13 @@ function initBulkSelect(cfg) {
     document.body.appendChild(form);
     form.submit();
   });
+
+  // The table shows other rows (another page, a search, a filter, a sort):
+  // a ticked row that is now hidden loses its tick.
+  new MutationObserver(() => {
+    tbody.querySelectorAll('input.bulk-cb:checked').forEach(cb => { if (!shown(cb)) cb.checked = false; });
+    update();
+  }).observe(tbody, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'hidden'] });
 
   const deselectBtn = bar.querySelector('.bulk-deselect');
   if (deselectBtn) {
