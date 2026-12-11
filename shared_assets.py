@@ -50,6 +50,8 @@ ASSETS = {
     "messages.js":             "static/js/messages.js",
     "messages.css":            "static/css/messages.css",
     "tabs.js":                 "static/js/tabs.js",
+    "preview-educator.js":     "static/js/preview-educator.js",
+    "preview-marks.js":        "static/js/preview-marks.js",
 }
 
 # WHY A TOOL CARRIES FEWER (the lists themselves are in each ops/tool.json).
@@ -89,6 +91,10 @@ ASSETS = {
 #   * messages.js and messages.css (messages inside a session, 22 November
 #     2026, TO DO FL-160): only the tools that let their teams write to each
 #     other, Peak Season so far (phronon_common.messages).
+#   * preview-educator.js and preview-marks.js (the educator's side of the
+#     preview of the screens, 11 December 2026, TO DO FL-167): the five tools
+#     with Participants · Educator · Side by side, Drawbridge, Inequality,
+#     Layoff, Peak Season and Whiteout. Their styles are in backoffice-core.css.
 #   * tabs.js (the tab strip, 22 November 2026, TO DO FL-161): the seven tools
 #     with tabbed pages, Controversy Generator, Drawbridge, Layoff, Moral
 #     Mirror, Peak Season, Polarity Profiler and Whiteout.

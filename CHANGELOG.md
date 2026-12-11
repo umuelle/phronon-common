@@ -5,6 +5,29 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
+## 1.133.0 — unreleased
+
+**The educator's side of Preview the screens is shared** (owner, 11 December 2026;
+TO DO FL-167). Drawbridge, Inequality, Layoff, Peak Season and Whiteout show
+Participants · Educator · Side by side, each with a copy of the same two scripts
+and the same styles. Now they are masters:
+
+- `preview-educator.js` grows the educator's frame (`[data-fit-frame]`) to its page.
+- `preview-marks.js` marks on the educator's frame what the step before changed:
+  the first match of each selector in `<script type="application/json"
+  id="preview-marks">` gets `.preview-changed`. Stricter than the copies: a
+  selector the browser refuses is skipped and the other marks still land.
+- `backoffice-core.css` has the gallery's styles (view links, the two frames
+  side by side, the width buttons over the participant's screen) and the marks: a table row filled yellow, anything else
+  outlined only, so white text on a coloured box stays readable.
+
+A tool takes them by naming the two scripts in `config.SHARED_ASSETS_FROM_RELEASE`
+and `ops/tool.json`, deleting its copies and its copies of the styles. Until it
+does, nothing changes for it: no class here is new to a page that does not use it.
+
+- Tests: `test_preview_marks_browser.py` (Chromium and WebKit, strict CSP; red
+  without the skip of a refused selector).
+
 ## 1.131.0 — unreleased
 
 **The view an administrator chose stays after signing out and in** (owner,

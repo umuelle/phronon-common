@@ -1139,3 +1139,50 @@ input.bo-switch.bo-switch[type="checkbox"]:disabled { opacity: .5; cursor: not-a
   .table-tools select.table-tools__select { flex: 1 1 40%; }
   .table-tools select.table-tools__select--size { flex: 0 0 auto; }
 }
+
+/* Preview the screens: Participants · Educator · Side by side (owner, 11 December
+   2026; TO DO FL-167). Each tool's gallery draws the view links, the participant's
+   stage with its width buttons on the left, and the educator's frame (preview-educator.js grows it to its page). On the
+   educator's frame, preview-marks.js marks what the step before changed: a table
+   row is filled yellow, anything else only outlined, because a fill made white
+   text on a coloured box unreadable (Whiteout's phase box). The line on the
+   educator's part (.flow-preview__hand) stays each tool's own: Moral Mirror's
+   gallery has it too, without the educator's side. The selectors name the
+   gallery (.flow-preview) or the element, so they are not word for word the
+   rules a tool still carries until it takes these: a tool's own test and the
+   deploy's dead-rule gate refuse a rule repeated exactly. */
+nav.flow-preview__views { display: flex; gap: .4rem; justify-content: center; margin: 0 0 .85rem; }
+.flow-preview .flow-preview__stage .flow-preview__widths { display: flex; flex-wrap: wrap; gap: .4rem; justify-content: flex-start; margin: 0 0 .5rem; }
+.flow-preview .flow-preview__pair { display: block; }
+.flow-preview.flow-preview--both .flow-preview__pair { display: flex; gap: 1rem; align-items: flex-start; }
+.flow-preview.flow-preview--both .flow-preview__stage { flex: 0 1 auto; width: 100%; margin: 0; }
+.flow-preview .flow-preview__educator {
+  margin-top: .5rem;
+  background: repeating-conic-gradient(#eef1f4 0% 25%, #f7f9fb 0% 50%) 50% / 16px 16px;
+  border: 1px solid var(--bo-border, #e5e7eb);
+  border-radius: 10px;
+  padding: .5rem;
+}
+.flow-preview.flow-preview--both .flow-preview__educator { flex: 1 1 0; min-width: 50%; margin-top: 0; }
+.flow-preview .flow-preview__edframe { display: block; width: 100%; height: 900px; border: 0; border-radius: 6px; background: #fff; }
+.flow-preview .flow-preview__label {
+  margin: 0 0 .4rem;
+  font-size: .78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--bo-muted, #6b7280);
+}
+body .preview-changed { outline: 3px solid #e0a800; outline-offset: 2px; border-radius: 4px; }
+body tr.preview-changed > td { background: #fff3b0; }
+span.preview-changed-key {
+  background: #fff3b0;
+  outline: 2px solid #e0a800;
+  padding: 0 .25em;
+  border-radius: 3px;
+  font-weight: 600;
+}
+@media (max-width: 900px) {
+  .flow-preview.flow-preview--both .flow-preview__pair { flex-direction: column; }
+  .flow-preview.flow-preview--both .flow-preview__educator { min-width: 0; width: 100%; }
+}
