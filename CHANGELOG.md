@@ -5,7 +5,20 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
-## 1.133.0 — unreleased
+## 1.134.0 — unreleased
+
+**An audit name for Send results now** (Peak Season, TO DO PS-028). New in
+`audit.ACTIONS`: `results_sent_early`, for an educator who sends the results
+that "End the game … in 1 hour" held back before the hour is up. Peak Season
+writes `class_closed` with `results_sent_now` in its details until this release
+is active; its change waits on the Peak-Season branch `session/ps028-audit-name`
+and lands after activation (a deploy before then would run Peak Season's tests
+on the server against a list without the name). No other tool needs a change.
+
+- Tests: Peak Season's `test_results_an_hour_later.py` reads the audit row
+  Send results now writes (on that branch).
+
+## 1.133.0 — 11 December 2026
 
 **The educator's side of Preview the screens is shared** (owner, 11 December 2026;
 TO DO FL-167). Drawbridge, Inequality, Layoff, Peak Season and Whiteout show
@@ -28,7 +41,18 @@ does, nothing changes for it: no class here is new to a page that does not use i
 - Tests: `test_preview_marks_browser.py` (Chromium and WebKit, strict CSP; red
   without the skip of a refused selector).
 
-## 1.131.0 — unreleased
+## 1.132.0 — 11 December 2026
+
+**Bulk select takes only the rows on screen** (owner, 11 December 2026). With
+25 of 104 rows shown, ticking the header box ticked all 104, and Delete offered
+to delete 104. `bulk-select.js` now ticks, counts and sends only the rows a
+person sees, and a row loses its tick when another page, a search or a filter
+hides it. No tool needs a change.
+
+- Tests: `test_bulk_select_browser.py` (Chromium and WebKit, 104 rows, 25 a
+  page); the old script fails it with "Delete 104?".
+
+## 1.131.0 — 4 December 2026
 
 **The view an administrator chose stays after signing out and in** (owner,
 4 December 2026: "keep the view"). Until now every completed sign-in set
@@ -51,7 +75,7 @@ The message for a failed send is unchanged.
   invitation (it went red against the old wording).
 
 
-## 1.130.0 — unreleased
+## 1.130.0 — 4 December 2026
 
 **An administrator's educator view** (owner, 4 December 2026: "add an option for
 the admin to switch to educator view … with blue nav bar, without all the

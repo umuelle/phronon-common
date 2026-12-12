@@ -99,6 +99,9 @@ ACTIONS = (
     "class_deleted", "class_anonymised", "class_archived", "responses_deleted",
     "class_edited",
     "class_closed", "class_reopened", "class_unarchived",
+    # The educator sends results held back for an hour before the hour is up
+    # (Peak Season, owner 11 December 2026).
+    "results_sent_early",
     "class_gr2_enabled", "class_gr2_disabled",
     "bulk_archive_classes", "bulk_unarchive_classes", "bulk_delete_classes",
     "auto_archive", "auto_anonymize", "retention_postponed",
