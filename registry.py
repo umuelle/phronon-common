@@ -89,6 +89,11 @@ class ToolIdentity:
     #: the project answers today; mail, notices and printed addresses keep the
     #: canonical domain.
     staged_at: str = ""
+    #: Whether the project is part of the Phronon suite. A project outside it
+    #: (Decision Room, owner, 17 December 2026) uses the commons but is not on
+    #: the hub, and its pages, mails and machine-readable files do not name the
+    #: suite.
+    in_suite: bool = True
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -261,6 +266,14 @@ TOOLS: dict[str, ToolIdentity] = {
             # It was staged at new.ultimatecaseguide.org before (`staged_at`).
         ),
         ToolIdentity(
+            key="decision", repo_dir="Decision-Room",
+            github_repo="decision-room", service="decision-room",
+            server_path="/var/www/decision-room", port=8013,
+            entitlement_key="decision_room", display_name="Decision Room",
+            canonical_domain="decision-room.org", locales=("en", "de"),
+            staged_at="new.decision-room.org", in_suite=False,
+        ),
+        ToolIdentity(
             key="phronon", repo_dir="Phronon",
             github_repo="phronon", service="phronon",
             server_path="/var/www/phronon", port=8007,
@@ -276,6 +289,8 @@ TOOLS: dict[str, ToolIdentity] = {
 #: used to spell it out for itself. Derived from `kind` since 1 December 2026;
 #: until then it was "everything except the hub".
 TEACHING_TOOLS: tuple[str, ...] = tuple(k for k, t in TOOLS.items() if t.kind == "teaching")
+#: The teaching tools on the hub, in its catalogue and its fleet overview.
+SUITE_TOOLS: tuple[str, ...] = tuple(k for k in TEACHING_TOOLS if TOOLS[k].in_suite)
 
 
 def by_repo_dir(name: str) -> ToolIdentity:

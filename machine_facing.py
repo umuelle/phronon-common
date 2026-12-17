@@ -49,41 +49,53 @@ def as_script(obj: object) -> str:
     return json.dumps(obj, ensure_ascii=False).replace("</", "<\\/")
 
 
+#: The same sentence for a project outside the suite (registry `in_suite`).
+OUTSIDE_NOTE = ("Hosted in Germany, ad-free; participants need no account and "
+                "install nothing.")
+
+
+def _published(t: ToolIdentity, node: dict) -> dict:
+    """A project in the suite names Phronon as its publisher; one outside it
+    names no publisher."""
+    return {**node, "publisher": PUBLISHER} if t.in_suite else node
+
+
 def _website(t: ToolIdentity, p: ToolPresentation) -> dict:
-    return {"@type": "WebSite", "name": t.display_name, "url": t.public_url,
-            "description": p.blurb, "publisher": PUBLISHER}
+    return _published(t, {"@type": "WebSite", "name": t.display_name, "url": t.public_url,
+                          "description": p.blurb})
 
 
 def _software(t: ToolIdentity, p: ToolPresentation) -> dict:
-    return {"@type": "SoftwareApplication", "name": t.display_name,
-            "url": t.public_url, "applicationCategory": "EducationalApplication",
-            "operatingSystem": "Web browser", "description": p.blurb,
-            "publisher": PUBLISHER}
+    return _published(t, {"@type": "SoftwareApplication", "name": t.display_name,
+                          "url": t.public_url, "applicationCategory": "EducationalApplication",
+                          "operatingSystem": "Web browser", "description": p.blurb})
 
 
 def jsonld_site(t: ToolIdentity, p: ToolPresentation) -> str:
     """For every page: the site and who publishes it."""
     return as_script({"@context": "https://schema.org",
-                      "@graph": [_website(t, p), PUBLISHER]})
+                      "@graph": [_website(t, p)] + ([PUBLISHER] if t.in_suite else [])})
 
 
 def jsonld_about(t: ToolIdentity, p: ToolPresentation) -> str:
     """For /about: the site, the application, and who publishes it."""
     return as_script({"@context": "https://schema.org",
-                      "@graph": [_website(t, p), _software(t, p), PUBLISHER]})
+                      "@graph": [_website(t, p), _software(t, p)] + ([PUBLISHER] if t.in_suite else [])})
 
 
 def llms_txt(t: ToolIdentity, p: ToolPresentation) -> str:
     """The machine-readable summary at /llms.txt."""
     lines = [f"# {t.display_name} — {p.tagline}", "",
-             f"> {p.blurb} {SUITE_NOTE}", "",
+             f"> {p.blurb} {SUITE_NOTE if t.in_suite else OUTSIDE_NOTE}", "",
              "## How it works", ""]
     lines += [f"{i}. {s}" for i, s in enumerate(p.how, 1)]
     lines += ["", f"Audience: {p.audience}. Typical time: {p.duration}.", "",
               "## Links", "",
               f"- [About]({t.public_url}/about): what this tool is and how a session works",
-              f"- [Legal]({t.public_url}/legal): Impressum, privacy, cookies, terms",
-              "- [Phronon suite](https://phronon.org/llms.txt): the other online tools", ""]
+              f"- [Legal]({t.public_url}/legal): Impressum, privacy, cookies, terms"]
+    if t.in_suite:
+        lines.append("- [Phronon suite](https://phronon.org/llms.txt): the other online tools")
+    lines.append("")
     return "\n".join(lines)
 
 

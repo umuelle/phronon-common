@@ -83,7 +83,9 @@ def test_the_trusted_hosts_of_a_staged_project_are_its_staging_name_alone(monkey
 
 
 def test_only_a_project_that_is_being_moved_is_staged():
-    assert {k for k, t in registry.TOOLS.items() if t.staged_at} <= {"caseguide"}
+    # Decision Room takes over decision-room.org, where Moral Mirror's door
+    # answers until it moves to go.decision-room.org (owner, 17 December 2026).
+    assert {k for k, t in registry.TOOLS.items() if t.staged_at} <= {"caseguide", "decision"}
 
 
 # ── legal pages ──────────────────────────────────────────────────────────────

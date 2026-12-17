@@ -123,6 +123,14 @@ def project_kind(tool_name: str) -> str:
     role is an author's (1.125.0, owner, 1 December 2026)."""
     from .registry import TOOLS
     return next((t.kind for t in TOOLS.values() if t.display_name == tool_name), "teaching")
+
+
+def project_names_suite(tool_name: str) -> bool:
+    """Whether the project's account pages name the Phronon suite: not for a
+    content site, and not for a project outside the suite (registry in_suite)."""
+    from .registry import TOOLS
+    identity = next((t for t in TOOLS.values() if t.display_name == tool_name), None)
+    return project_kind(tool_name) != "content" and (identity is None or identity.in_suite)
 #: The tool's own pages the kit renders (see TEMPLATES above).
 LOGIN_TEMPLATE = "backoffice/login.html"
 RESET_TEMPLATE = "backoffice/password_reset.html"
@@ -590,8 +598,8 @@ def build_account_router(kit: AccountKit) -> APIRouter:
         return kit.secure_cookies(*with_request(request))
     page_kit = {
         "tool_name": kit.tool_name,
-        # A content site (registry kind) does not name the suite to its authors.
-        "names_suite": project_kind(kit.tool_name) != "content",
+        # A content site, or a project outside the suite, does not name it.
+        "names_suite": project_names_suite(kit.tool_name),
         "back_link_while_must_change": kit.layout.back_link_while_must_change,
         "section_wrapper": kit.layout.section_wrapper,
         "password_tools": kit.layout.password_tools,
