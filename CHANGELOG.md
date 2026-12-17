@@ -18,6 +18,26 @@ on the server against a list without the name). No other tool needs a change.
 - Tests: Peak Season's `test_results_an_hour_later.py` reads the audit row
   Send results now writes (on that branch).
 
+**A teaching tool outside the suite** (owner, 17 December 2026): Decision Room,
+short questions for the room answered on a phone, replacing the owner's
+Mentimeter polls. It uses the commons and is not part of Phronon, as the
+Ultimate Case Guide is not. Every addition keeps the running tools as they are.
+
+- `registry`: `ToolIdentity.in_suite` (default True) and `SUITE_TOOLS`, the
+  teaching tools that are in the suite. `TEACHING_TOOLS` still holds every
+  teaching tool, so every classroom gate holds Decision Room; the hub lists
+  `SUITE_TOOLS` only. New entry `decision` (port 8013, decision-room.org,
+  `staged_at` new.decision-room.org, `in_suite=False`).
+- `machine_facing`: a project outside the suite names no publisher in its
+  JSON-LD and no suite in its llms.txt (`OUTSIDE_NOTE`).
+- `account_kit.project_names_suite(tool_name)`: False for a content site or a
+  project outside the suite; the shared pages leave the suite's name out.
+- Tests: `tests/test_outside_the_suite.py`; `tests/test_content_site.py` allows
+  the two staged projects.
+- Order: the hub is deployed before this release is activated (its card list
+  filters on `in_suite`), and Decision Room has a live commit and a candidate
+  run on the server (`phronon_common/NEW-TOOL.md` step 10).
+
 ## 1.133.0 — 11 December 2026
 
 **The educator's side of Preview the screens is shared** (owner, 11 December 2026;
