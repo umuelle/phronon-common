@@ -5,7 +5,7 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
-## 1.134.0 — unreleased
+## 1.134.0 — 21 December 2026
 
 **The join sheet's picture can be copied, and a long code stays on one line**
 (owner, 21 December 2026).
