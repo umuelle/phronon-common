@@ -1,4 +1,4 @@
-/* Download the join/share card as a JPG.
+/* The join/share card as a picture: download it as a JPG, or copy it.
  *
  * Master copy — phronon_common/share-card-download.js. Do not edit a tool's copy;
  * edit this and run server-ops/sync_shared_assets.py --write.
@@ -9,6 +9,15 @@
  *           data-share-download>Download JPG</button>
  *   <script src="/static/vendor/html2canvas-1.4.1.min.js" defer></script>
  *   <script src="/static/js/share-card-download.js" defer></script>
+ *
+ * The script puts a "Copy image" button after the download button, wherever the
+ * browser can put a picture on the clipboard; a tool's template adds nothing.
+ * The clipboard takes a PNG (no browser accepts a JPEG there). A page in another
+ * language gives its words on the download button: data-copy-image-label,
+ * data-copied-label, data-copy-failed-label.
+ *
+ * It also counts the session code's characters for share-card.css, which sizes
+ * the code so that it stays on one line.
  *
  * The file is named after the join code, so an educator who downloads several
  * cards gets ABC123.jpg / XYZ789.jpg rather than three copies of "card.jpg".
@@ -140,27 +149,24 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
   }
 
-  function capture(button) {
-    var card = document.querySelector('.share-card');
-    if (!card) return;
+  /* The card as a canvas, without its on-screen controls. The page is put back
+   * as it was, also when the picture fails. .print-hide already marks the
+   * controls for the print stylesheet. */
+  function picture(card) {
     if (typeof window.html2canvas !== 'function') {
-      window.alert('Could not prepare the image: html2canvas did not load.');
-      return;
+      return Promise.reject(new Error('html2canvas did not load.'));
     }
-
-    var filename = toFilename(codeFor(button, card));
-    var label = button.textContent;
-    button.disabled = true;
-    button.textContent = 'Preparing…';
-
-    /* The on-screen controls are not part of the handout. .print-hide already
-     * marks them for the print stylesheet; reuse it rather than invent a second
-     * vocabulary. */
     var hidden = Array.prototype.slice.call(card.querySelectorAll('.print-hide'));
-    hidden.forEach(function (el) { el.dataset.shareOldVis = el.style.visibility; el.style.visibility = 'hidden'; });
+    var before = hidden.map(function (el) { return el.style.visibility; });
+    hidden.forEach(function (el) { el.style.visibility = 'hidden'; });
 
     var restoreSvgs = function () {};
-    replaceSvgs(card)
+    function putBack() {
+      restoreSvgs();
+      hidden.forEach(function (el, n) { el.style.visibility = before[n]; });
+    }
+
+    return replaceSvgs(card)
       .then(function (restore) {
         restoreSvgs = restore;
         return window.html2canvas(card, {
@@ -170,33 +176,105 @@
           logging: false
         });
       })
-      .then(function (canvas) {
-        return new Promise(function (resolve) {
-          canvas.toBlob(function (blob) { resolve(blob); }, 'image/jpeg', JPEG_QUALITY);
-        });
-      })
-      .then(function (blob) {
-        if (!blob) throw new Error('canvas.toBlob returned nothing');
-        download(blob, filename);
-      })
+      .then(function (canvas) { putBack(); return canvas; },
+            function (err) { putBack(); throw err; });
+  }
+
+  function toBlob(canvas, type, quality) {
+    return new Promise(function (resolve, reject) {
+      canvas.toBlob(function (blob) {
+        if (blob) resolve(blob);
+        else reject(new Error('canvas.toBlob returned nothing'));
+      }, type, quality);
+    });
+  }
+
+  /* One picture at a time: a second capture would photograph the first one's
+   * half-swapped page. */
+  function setBusy(card, busy) {
+    var buttons = card.querySelectorAll('[data-share-download], [data-share-copy]');
+    Array.prototype.forEach.call(buttons, function (b) { b.disabled = busy; });
+  }
+
+  function downloadCard(button) {
+    var card = document.querySelector('.share-card');
+    if (!card) return;
+    var label = button.textContent;
+    setBusy(card, true);
+    button.textContent = 'Preparing…';
+    picture(card)
+      .then(function (canvas) { return toBlob(canvas, 'image/jpeg', JPEG_QUALITY); })
+      .then(function (blob) { download(blob, toFilename(codeFor(button, card))); })
       .catch(function (err) {
         window.alert('Sorry — the image could not be generated. ' + (err && err.message ? err.message : ''));
       })
       .then(function () {
-        restoreSvgs();
-        hidden.forEach(function (el) {
-          el.style.visibility = el.dataset.shareOldVis || '';
-          delete el.dataset.shareOldVis;
-        });
-        button.disabled = false;
+        setBusy(card, false);
         button.textContent = label;
       });
   }
 
+  function canCopyPictures() {
+    return !!(window.ClipboardItem && navigator.clipboard && navigator.clipboard.write);
+  }
+
+  function copyCard(button, words) {
+    var card = document.querySelector('.share-card');
+    if (!card) return;
+    setBusy(card, true);
+    /* write() is called inside the click with the PROMISE of a picture: Safari
+     * refuses a write that starts after the picture is ready, because by then
+     * the click is over. */
+    var png = picture(card).then(function (canvas) { return toBlob(canvas, 'image/png'); });
+    var written;
+    try {
+      written = navigator.clipboard.write([new window.ClipboardItem({ 'image/png': png })]);
+    } catch (e) {
+      written = Promise.reject(e);
+    }
+    /* Both are awaited: the page is back in order before the button is. */
+    Promise.all([written, png]).then(function () {
+      button.style.minWidth = button.offsetWidth + 'px';   // the row does not jump
+      button.textContent = words.copied;
+      setTimeout(function () {
+        button.textContent = words.copy;
+        button.style.minWidth = '';
+      }, 2000);
+    }, function () {
+      return png.catch(function () {}).then(function () { window.alert(words.failed); });
+    }).then(function () { setBusy(card, false); });
+  }
+
+  function addCopyButton(downloadButton) {
+    if (!canCopyPictures()) return;
+    var words = {
+      copy: downloadButton.getAttribute('data-copy-image-label') || 'Copy image',
+      copied: downloadButton.getAttribute('data-copied-label') || 'Copied!',
+      failed: downloadButton.getAttribute('data-copy-failed-label') ||
+        'The image could not be copied. Please download it instead.'
+    };
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = downloadButton.className;
+    button.setAttribute('data-share-copy', '');
+    button.setAttribute('aria-live', 'polite');
+    button.textContent = words.copy;
+    button.addEventListener('click', function () { copyCard(button, words); });
+    downloadButton.insertAdjacentElement('afterend', button);
+  }
+
+  /* share-card.css divides the box by this number (6 where it is not set). */
+  function countCode(el) {
+    var n = el.textContent.trim().length;
+    if (n) el.style.setProperty('--share-code-chars', String(n));
+  }
+
   function wire() {
+    Array.prototype.forEach.call(document.querySelectorAll('.share-class-code'), countCode);
     var buttons = document.querySelectorAll('[data-share-download]');
     Array.prototype.forEach.call(buttons, function (button) {
-      button.addEventListener('click', function () { capture(button); });
+      button.addEventListener('click', function () { downloadCard(button); });
+      addCopyButton(button);
     });
   }
 

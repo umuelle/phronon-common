@@ -106,6 +106,17 @@
 .share-btn:hover { background: #eef1f5; border-color: #aab2bd; }
 .share-btn:focus-visible { outline: 2px solid #0F1B2D; outline-offset: 2px; }
 
+/* The header's buttons: three or four of them, on one row where there is room
+   and wrapping where there is not. */
+.share-card__header > .print-hide {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem;
+}
+
+.share-btn:disabled { opacity: .6; cursor: default; }
+
 /* On the near-black header the same button inverts to an outline. */
 .share-card__header .share-btn {
   background: transparent;
@@ -208,6 +219,8 @@
   display: flex;
   flex-direction: column;
   gap: 1.1rem;
+  /* The width the session code is sized against (.share-class-code). */
+  container-type: inline-size;
 }
 
 .share-step__label {
@@ -226,19 +239,18 @@
   overflow: hidden;
   min-height: 92px;
   padding: .5rem 1rem;
-  /* Readable from the back of a lecture theatre, but sized against the card
-     (cqi) so it also fits a narrow backoffice column. */
-  font-size: clamp(1.9rem, 11cqi, 4.4rem);
+  /* Readable from the back of a lecture theatre, and on one line: the
+     box's width divided by the code's characters (--share-code-chars, counted
+     by share-card-download.js), .95em being a wide bold character with its
+     letter-space. Codes up to 7 characters reach the 4.4rem ceiling on a
+     full-width card; 10 (the longest an educator can type) come out near 3.5rem.
+     100cqi is the join column, so the same rule holds on a phone and on paper. */
+  font-size: clamp(1.1rem, calc((100cqi - 2rem - 2px) / (var(--share-code-chars, 6) * .95)), 4.4rem);
   line-height: 1.05;
   font-weight: 800;
-  /* A code longer than the column WRAPS instead of clipping. Generated codes
-     are 6 characters and stay on one line; Layoff, PP and (since 1 Sep 2026)
-     Moral Mirror accept educator-TYPED codes up to 10, and overflow:hidden
-     above turned that surplus into missing letters on the projected sheet —
-     the one string the room must read and type (three live incidents; see
-     share_card_layout_check.py, which gates this on every deploy).
-     text-wrap:balance splits a wrapped code into even halves where supported;
-     overflow-wrap:anywhere is the guarantee underneath it. */
+  /* The guarantee underneath: a code that still does not fit wraps and is never
+     clipped, because it is the one string the room must read and type (three
+     live incidents; share_card_layout_check.py checks it on every deploy). */
   overflow-wrap: anywhere;
   text-wrap: balance;
   /* text-indent cancels the trailing letter-space so the code stays centred. */
@@ -337,6 +349,10 @@
   .share-card__header,
   .share-card__body { padding: var(--ph-space-md, 1rem); }
 
+  /* The title over its buttons, so neither squeezes the other. */
+  .share-card__header { flex-direction: column; }
+  .share-card__header > .print-hide { justify-content: flex-start; }
+
   .share-card__body {
     grid-template-columns: 1fr;
     gap: 1.2rem;
@@ -344,7 +360,6 @@
 
   .share-class-code {
     min-height: 76px;
-    font-size: clamp(2.2rem, 12vw, 3.4rem);
     letter-spacing: .14em;
     text-indent: .14em;
   }

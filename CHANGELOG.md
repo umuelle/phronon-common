@@ -7,6 +7,23 @@ tool when its pin is deliberately bumped — never implicitly on the next restar
 
 ## 1.134.0 — unreleased
 
+**The join sheet's picture can be copied, and a long code stays on one line**
+(owner, 21 December 2026).
+
+- `share-card-download.js` adds a **Copy image** button after Download JPG: the
+  same picture as a PNG on the clipboard, no file. No template changes; a page in
+  another language sets `data-copy-image-label`, `data-copied-label` and
+  `data-copy-failed-label` on the download button (Moral Mirror, Decision Room).
+  A browser that cannot copy pictures gets no button.
+- `share-card.css` sizes the session code by its number of characters and the
+  width of the join column. SINGLE0001 broke into SINGLE00 / 01. Codes of up to
+  8 characters look as before on a projector; on a phone, in a small window and
+  on paper, 6 characters no longer break either.
+- The header's buttons wrap, and on a phone stand under the title.
+- Tests: `tests/test_share_card_browser.py` (Chromium and WebKit).
+- Order: two masters change, so activation asks for each tool's browser journey
+  against the release (`server-ops/central_assets_check.py`).
+
 **An audit name for Send results now** (Peak Season, TO DO PS-028). New in
 `audit.ACTIONS`: `results_sent_early`, for an educator who sends the results
 that "End the game … in 1 hour" held back before the hour is up. Peak Season
