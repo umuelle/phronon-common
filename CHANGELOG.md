@@ -5,6 +5,15 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
+## 1.135.0 — 27 December 2026
+
+**`drawBarsAndLine`: a right axis with a fixed top** (owner, 27 December 2026).
+
+- `svg-charts.js`: new options `y2Max`, `y2Step` and `y2Suffix`. Peak Season draws
+  the rooms filled with 100, 20 and "%", so the top of the chart always means every
+  open room was filled. Without the options the chart draws as before.
+- Tests: `tests/test_bars_and_line_chart.py` (a line that peaks at 42 on an axis to 100%).
+
 ## 1.134.0 — 21 December 2026
 
 **The join sheet's picture can be copied, and a long code stays on one line**

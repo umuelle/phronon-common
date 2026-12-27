@@ -33,7 +33,7 @@ BROWSER_VENV_PY = Path.home() / ".local/phronon-browser/venv/bin/python"
 
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>bars and line probe</title></head>
-<body><div id="chart"></div>
+<body><div id="chart"></div><div id="share"></div>
 <script src="/svg-charts.js"></script><script src="/probe.js"></script></body></html>
 """
 
@@ -46,6 +46,11 @@ window.PhrononCharts.drawBarsAndLine(document.getElementById('chart'), ['1', '2'
      labels: { up: '150 and more', mid: '90 to 145', low: 'under 90' }, darkText: { low: true },
      line: { label: 'Average price per night', values: [175, 140, null, 95], color: LC },
      yLabel: 'Thousand room nights', y2Label: 'Valley Crowns per night', xLabel: 'Season', aria: 'probe', digits: 1 });
+window.PhrononCharts.drawBarsAndLine(document.getElementById('share'), ['1', '2'], [{ away: 1 }, { away: 0 }],
+  { keys: ['away'], fills: { away: '#8a2d1f' }, labels: { away: 'Turned away' }, digits: 1,
+    line: { label: 'Rooms filled', values: [42, 26], color: LC },
+    y2Label: 'Rooms filled', y2Max: 100, y2Step: 20, y2Suffix: '%', aria: 'share' });
+var share = document.querySelector('#share svg');
 var svg = document.querySelector('#chart svg');
 var texts = Array.prototype.slice.call(svg.querySelectorAll('text'));
 var right = texts.filter(function (t) { return t.getAttribute('data-axis') === 'right'; });
@@ -60,6 +65,10 @@ window.__probe = {
   rightTitle: right.some(function (t) { return t.textContent === 'Valley Crowns per night'; }),
   rightFirst: rightTicks[0], rightLast: rightTicks[rightTicks.length - 1],
   leftFirst: leftTicks[0], leftLast: leftTicks[leftTicks.length - 1],
+  shareTicks: Array.prototype.slice.call(share.querySelectorAll('text[data-axis="right"]:not([transform])'))
+    .map(function (t) { return [t.textContent, Number(t.getAttribute('y')) - 4]; }),
+  shareDots: Array.prototype.slice.call(share.querySelectorAll('circle[fill="' + LC + '"]'))
+    .map(function (c) { return [c.querySelector('title').textContent, Number(c.getAttribute('cy'))]; }),
   legendLine: texts.some(function (t) { return t.textContent === 'Average price per night' && t.getAttribute('fill') === LC; }),
 };
 """
@@ -134,6 +143,16 @@ def test_bars_on_the_left_axis_and_a_line_on_its_own_right_axis():
     assert res["leftLast"] == "20" and res["rightLast"] == "200", \
         f"each axis has its own scale: left {res['leftLast']}, right {res['rightLast']}"
     assert res["legendLine"], "the line is named in the legend, in its colour"
+
+
+def test_a_share_is_drawn_on_an_axis_that_always_ends_at_100_percent():
+    """Owner, 27 December 2026: a valley that was never more than 42% full must not look full."""
+    res = _report()
+    assert [t for t, _y in res["shareTicks"]] == ["0%", "20%", "40%", "60%", "80%", "100%"], res["shareTicks"]
+    bottom, top = res["shareTicks"][0][1], res["shareTicks"][-1][1]
+    (title, y), _second = res["shareDots"]
+    assert title.endswith("Rooms filled: 42%"), title
+    assert abs((bottom - y) / (bottom - top) - 0.42) < 0.001, "the dot stands at 42% of the axis's height"
 
 
 if __name__ == "__main__":

@@ -1961,6 +1961,9 @@
    * y2Label, xLabel, aria, height, digits (decimals printed in the bars and
    * on the left axis; default 0). Every segment and every dot carries its
    * value as a tooltip; segments tall enough carry it printed too.
+   * The right axis ends just above the line's highest value. A share of a
+   * whole passes y2Max: 100 (with y2Step and y2Suffix: '%'), so the top of the
+   * chart always means all of it and two games compare by eye.
    */
   function drawBarsAndLine(host, cats, rows, opts) {
     if (!host || !cats.length) return;
@@ -1980,7 +1983,9 @@
     var max1 = Math.max.apply(null, sums.concat([0])) || 1;
     var max2 = Math.max.apply(null, lineVals.concat([0])) || 1;
     var step1 = niceStep(max1), top1 = Math.ceil(max1 / step1) * step1;
-    var step2 = niceStep(max2), top2 = Math.ceil(max2 / step2) * step2;
+    if (opts.y2Max) max2 = Math.max(max2, opts.y2Max);
+    var step2 = opts.y2Step || niceStep(max2), top2 = Math.ceil(max2 / step2) * step2;
+    var suffix2 = opts.y2Suffix || '';
     function y1(v) { return PAD_T + plotH - (v / top1) * plotH; }
     function y2(v) { return PAD_T + plotH - (v / top2) * plotH; }
     var slot = plotW / cats.length;
@@ -2001,7 +2006,7 @@
       svg.appendChild(tag('text', {
         x: PAD_L + plotW + 10, y: y2(t2) + 4, fill: LC, 'font-size': 11.5,
         'font-variant-numeric': 'tabular-nums', 'data-axis': 'right',
-      }, fmt(Math.round(t2))));
+      }, fmt(Math.round(t2)) + suffix2));
     }
     if (opts.yLabel) {
       svg.appendChild(tag('text', {
@@ -2053,7 +2058,7 @@
     (line.values || []).forEach(function (v, i) {
       if (!has(v)) return;
       var dot = tag('circle', { cx: cx(i), cy: y2(v), r: 5, fill: LC, stroke: C.surface, 'stroke-width': 2 });
-      dot.appendChild(tag('title', {}, cats[i] + ' — ' + (line.label || '') + ': ' + fmt(Math.round(v))));
+      dot.appendChild(tag('title', {}, cats[i] + ' — ' + (line.label || '') + ': ' + fmt(Math.round(v)) + suffix2));
       svg.appendChild(dot);
     });
     if (opts.xLabel) {
