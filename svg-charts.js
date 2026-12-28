@@ -1207,6 +1207,10 @@
    * by default. A series with `reference: true` is a yardstick to compare
    * against (the whole class behind its segments): a thin dotted line drawn
    * beneath the others, without dots or numbers, and a dotted legend mark.
+   * A second measure in another unit: a series with `axis: 'right'` is drawn
+   * on a right axis of its own (y2Label, y2Min/y2Max/y2Step, y2Suffix), which
+   * carries that series' colour; give the two scales the same number of steps
+   * and the right numbers stand on the grid lines.
    */
   function drawLine(host, series, opts) {
     if (!host || !series.length || !opts.cats || !opts.cats.length) return;
@@ -1218,14 +1222,24 @@
     // Two legend rows' worth of head-room when there are many segments: a
     // demographic breakdown routinely has six or eight of them.
     var legendRows = showLegend ? Math.ceil(series.length / 4) : 0;
-    var PAD_L = 84, PAD_R = 30;
+    var second = series.filter(function (s) { return s.axis === 'right'; });
+    var PAD_L = 84, PAD_R = second.length ? 86 : 30;
     var PAD_T = 40 + legendRows * 22, PAD_B = 70;
     var plotW = W - PAD_L - PAD_R, plotH = H - PAD_T - PAD_B;
     var vals = [];
     series.forEach(function (s) {
+      if (s.axis === 'right') return;
       s.values.forEach(function (v) { if (has(v)) vals.push(v); });
     });
     if (!vals.length) return;
+    var vals2 = [0];
+    second.forEach(function (s) {
+      s.values.forEach(function (v) { if (has(v)) vals2.push(v); });
+    });
+    var lo2 = has(opts.y2Min) ? opts.y2Min : Math.min.apply(null, vals2);
+    var hi2 = has(opts.y2Max) ? opts.y2Max : Math.max.apply(null, vals2);
+    if (hi2 <= lo2) hi2 = lo2 + 1;
+    var step2 = opts.y2Step || niceStep(hi2 - lo2);
     var lo = has(opts.yMin) ? opts.yMin : Math.min.apply(null, vals);
     var hi = has(opts.yMax) ? opts.yMax : Math.max.apply(null, vals);
     if (lo > 0 && !has(opts.yMin)) lo = 0;
@@ -1242,6 +1256,11 @@
       return PAD_T + plotH - f * plotH;
     }
 
+    function yOf(s, v) {
+      return s.axis === 'right' ? PAD_T + plotH - ((v - lo2) / (hi2 - lo2)) * plotH : y(v);
+    }
+    function unitOf(s) { return (s.axis === 'right' ? opts.y2Suffix : opts.unit) || ''; }
+
     var svg = baseSvg(W, H, opts.aria);
     for (var gy = Math.ceil(lo / step) * step; gy <= hi + 1e-9; gy += step) {
       var gyv = Math.round(gy * 100) / 100;
@@ -1254,6 +1273,22 @@
                                     'text-anchor': 'end',
                                     'font-variant-numeric': 'tabular-nums' },
                           fmt(gyv) + (opts.unit || '')));
+    }
+    if (second.length) {
+      var ink2 = lineColor(second[0], series.indexOf(second[0]));
+      for (var g2 = Math.ceil(lo2 / step2) * step2; g2 <= hi2 + 1e-9; g2 += step2) {
+        var g2v = Math.round(g2 * 100) / 100;
+        svg.appendChild(tag('text', {
+          x: PAD_L + plotW + 12, y: yOf(second[0], g2v) + 4, fill: ink2, 'font-size': 11.5,
+          'font-variant-numeric': 'tabular-nums', 'data-axis': 'right',
+        }, fmt(g2v) + (opts.y2Suffix || '')));
+      }
+      if (opts.y2Label) {
+        svg.appendChild(tag('text', {
+          x: W - 16, y: PAD_T + plotH / 2, fill: ink2, 'font-size': 12.5, 'text-anchor': 'middle',
+          transform: 'rotate(90 ' + (W - 16) + ' ' + (PAD_T + plotH / 2) + ')', 'data-axis': 'right',
+        }, opts.y2Label));
+      }
     }
     opts.cats.forEach(function (c, i) {
       svg.appendChild(tag('text', {
@@ -1285,7 +1320,7 @@
       var d = '';
       s.values.forEach(function (v, i) {
         if (!has(v)) return;
-        d += (d ? ' L ' : 'M ') + x(i) + ' ' + y(v);
+        d += (d ? ' L ' : 'M ') + x(i) + ' ' + yOf(s, v);
       });
       if (d) {
         svg.appendChild(tag('path', {
@@ -1301,7 +1336,7 @@
       var d = '';
       s.values.forEach(function (v, i) {
         if (!has(v)) return;
-        d += (d ? ' L ' : 'M ') + x(i) + ' ' + y(v);
+        d += (d ? ' L ' : 'M ') + x(i) + ' ' + yOf(s, v);
       });
       if (d) {
         svg.appendChild(tag('path', {
@@ -1313,15 +1348,15 @@
       s.values.forEach(function (v, i) {
         if (!has(v)) return;
         svg.appendChild(tag('circle', {
-          cx: x(i), cy: y(v), r: plotted > 3 ? 4 : 5, fill: color,
+          cx: x(i), cy: yOf(s, v), r: plotted > 3 ? 4 : 5, fill: color,
           stroke: C.surface, 'stroke-width': 2,
         }));
         if (opts.pointValues !== false) {
           svg.appendChild(tag('text', {
-            x: x(i), y: y(v) - 11, fill: C.ink, 'font-size': 11,
+            x: x(i), y: yOf(s, v) - 11, fill: C.ink, 'font-size': 11,
             'font-weight': 600, 'text-anchor': 'middle',
             'font-variant-numeric': 'tabular-nums',
-          }, fmt(Math.round(v * 100) / 100) + (opts.unit || '')));
+          }, fmt(Math.round(v * 100) / 100) + unitOf(s)));
         }
       });
       // The end-of-line label is only useful when there are one or two
@@ -1331,7 +1366,7 @@
         while (li >= 0 && !has(s.values[li])) li--;
         if (li >= 0) {
           svg.appendChild(tag('text', {
-            x: x(li) + 10, y: y(s.values[li]) + 4, fill: color,
+            x: x(li) + 10, y: yOf(s, s.values[li]) + 4, fill: color,
             'font-size': 12, 'font-weight': 600,
           }, s.label));
         }

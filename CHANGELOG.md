@@ -14,6 +14,14 @@ tool when its pin is deliberately bumped — never implicitly on the next restar
   open room was filled. Without the options the chart draws as before.
 - Tests: `tests/test_bars_and_line_chart.py` (a line that peaks at 42 on an axis to 100%).
 
+**`drawLine`: a second measure on a right axis** (owner, 28 December 2026).
+
+- `svg-charts.js`: a series with `axis: 'right'` is drawn on a right axis of its own,
+  in that series' colour, with the options `y2Label`, `y2Min`, `y2Max`, `y2Step` and
+  `y2Suffix`. Peak Season's outcome simulator draws company value on the left and valley
+  health on the right. A chart without such a series draws as before.
+- Tests: `tests/test_line_chart_second_axis.py`.
+
 ## 1.134.0 — 21 December 2026
 
 **The join sheet's picture can be copied, and a long code stays on one line**
