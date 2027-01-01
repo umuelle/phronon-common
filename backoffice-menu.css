@@ -201,6 +201,8 @@ html body { font-family: var(--font); }
   background: var(--bo-surface); border-radius: 18px; box-shadow: var(--shadow-card); padding: .9rem 1rem .5rem;
 }
 :root:has(.bo-nav--rail) .bo-table-wrap .bo-table { box-shadow: none; border-radius: 0; font-size: .95rem; }
+/* Search, filters and rows per page are equally high (README §3, 'Every backoffice table'). */
+:root:has(.bo-nav--rail) .bo-content .table-controls :is(input.table-search, select) { box-sizing: border-box; height: 42px; min-height: 42px; }
 :root:has(.bo-nav--rail) .bo-content input.table-search { min-height: 42px; padding: 0 .9rem; border: 1px solid var(--bo-border); border-radius: 11px; background: var(--bo-surface); }
 :root:has(.bo-nav--rail) .bo-content input.table-search:focus-visible { outline: 2px solid var(--bo-accent); outline-offset: 1px; }
 

@@ -5,6 +5,16 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
+## 1.136.1 — 1 January 2027
+
+**What the browser journeys found in 1.136.0, which was never activated.**
+
+- Filters and rows per page are as high as the search box again.
+- The card of today's session is the dashboard's alone. On Polarity Profiler's
+  Data management page the script stopped with an error.
+- An action chosen behind "⋯" closes that menu first and leaves the focus on
+  "⋯", so a dialog it opened gives the focus back to a button in view.
+
 ## 1.136.0 — 1 January 2027
 
 **A pop-out menu on the left, and one modern look for every backoffice**

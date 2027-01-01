@@ -128,6 +128,9 @@
       list.className = 'bo-more__menu'; list.hidden = true;
       more.forEach(function (el) { list.appendChild(el); });
       box.appendChild(b); box.appendChild(list); home.appendChild(box);
+      /* A chosen action closes the menu first and leaves the focus on "⋯": a
+       * dialog it opens gives the focus back to a button that is in view. */
+      list.addEventListener('click', function (e) { if (e.target.closest('a, button')) hide(true); }, true);
       b.addEventListener('click', function () {
         var mine = shown && shown.list === list;
         hide(false);
@@ -149,13 +152,15 @@
    * large enough to read out. Built from its row, so it says what the row says;
    * today is the day on the educator's own computer. */
   function today() {
+    if (!/\/dashboard\/?$/.test(location.pathname)) return;   // other pages list sessions for other ends
     var table = document.getElementById('sessions-table') || document.querySelector('.bo-table tr[data-date][data-code]');
     table = table && table.closest('table');
     if (!table || /[?&]archived=1/.test(location.search)) return;
     var d = new Date(), two = function (n) { return (n < 10 ? '0' : '') + n; };
     var day = d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate());
     var row = Array.prototype.filter.call(table.querySelectorAll('tbody tr[data-date="' + day + '"]'), function (r) {
-      return !/\b(closed|completed?|finished)\b/i.test(r.textContent.replace(r.querySelector('.col-name').textContent, ''));
+      var n = r.querySelector('.col-name');
+      return n && !/\b(closed|completed?|finished)\b/i.test(r.textContent.replace(n.textContent, ''));
     })[0];
     var name = row && row.querySelector('.col-name a'), code = row && row.querySelector('a.code-chip');
     var manage = row && row.querySelector('.col-actions .btn-primary'), state = row && row.querySelector('td:not(.col-name) .state-badge');

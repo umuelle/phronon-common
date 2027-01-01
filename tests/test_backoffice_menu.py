@@ -83,3 +83,13 @@ def test_the_subpages_are_the_ones_the_tool_has():
         "/backoffice/sessions/new", "/backoffice/dashboard?archived=1"]
     assert "archived" not in _menu("menu.sessions(archive=False)")
     assert "sessions/new" not in _menu("menu.sessions(new=False)")
+
+
+def test_filters_are_as_high_as_the_search_box():
+    """Found by the browser journeys on 1 January 2027: only the search box had grown."""
+    assert re.search(r"\.table-controls :is\(input\.table-search, select\) \{[^}]*\bheight: 42px", CSS)
+
+
+def test_todays_card_is_the_dashboards_alone():
+    script = (ROOT / "backoffice-menu.js").read_text(encoding="utf-8")
+    assert re.search(r"function today\(\) \{\s*if \(!/.*dashboard.*location\.pathname\)\) return;", script)
