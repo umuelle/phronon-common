@@ -29,6 +29,8 @@
 
 :root { --font: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; }
 html body { font-family: var(--font); }
+/* Buttons and fields a tool gave no typeface of its own (the browser would use Arial). */
+:where(button, input, select, textarea) { font-family: inherit; }
 
 /* ── Entries with subpages: hidden until the script opens one ───────────── */
 .bo-nav__sub { display: none; }
@@ -67,6 +69,8 @@ html body { font-family: var(--font); }
     padding: .2rem 0; border-radius: 12px;
   }
   .bo-nav--rail .bo-nav__mark { height: 34px; max-width: 60px; object-fit: contain; }
+  /* A dark mark that would vanish on the frame. */
+  .bo-nav--rail .bo-nav__mark--tile { box-sizing: border-box; height: 38px; padding: 5px 7px; border-radius: 10px; background: #fff; }
 
   .bo-nav--rail .bo-nav__links {
     flex: 0 0 auto; flex-flow: column nowrap; align-items: stretch; gap: 6px;
@@ -205,6 +209,14 @@ html body { font-family: var(--font); }
 :root:has(.bo-nav--rail) .bo-table-wrap .bo-table th.col-actions,
 :root:has(.bo-nav--rail) .bo-table-wrap .bo-table td.col-actions { text-align: right; white-space: nowrap; min-width: 0; width: 1%; }
 :root:has(.bo-nav--rail) .bo-table .row-actions { min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
+/* A list wider than its card scrolls sideways; Manage and "⋯" stay in view at its right edge. */
+@media screen and (min-width: 721px) {
+  :where(.bo-table-wrap .bo-table tr) { background: var(--bo-surface); }
+  :root:has(.bo-nav--rail) .bo-table-wrap .bo-table { overflow: visible; }
+  :root:has(.bo-nav--rail) .bo-table-wrap .bo-table .col-actions { position: sticky; right: -1rem; }
+  :where(.bo-table-wrap .bo-table .col-actions) { background: inherit; } /* a row's own grey wins */
+  :root:has(.bo-nav--rail) .bo-table-wrap .bo-table .col-actions:has([aria-expanded="true"]) { z-index: 5; }
+}
 .bo-table .bo-date { white-space: nowrap; }
 .state-badge--open, .state-badge--closed { text-transform: capitalize; }
 

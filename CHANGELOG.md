@@ -21,6 +21,8 @@ tool when its pin is deliberately bumped — never implicitly on the next restar
 - The typeface is Figtree (SIL Open Font License). `common_assets.py` serves its
   two files beside the sheet (`COMPANIONS`), from the tool's own address. No page
   asks a font service.
+- A list wider than its card scrolls sideways under its actions column, which
+  stays in view. `bo-nav__mark--tile` puts a dark logo on a white tile.
 - A nav without the class looks as before, so a tool can stay on the old bar.
 - Tests: `tests/test_backoffice_menu.py`.
 
