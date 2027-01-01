@@ -56,8 +56,13 @@ CENTRAL = "central"
 #: A release folder never changes, so neither does the file at its address.
 CACHE = "public, max-age=31536000, immutable"
 RELEASES_DIR_NAME = ".phronon_common-releases"
+#: Files a listed sheet needs beside it, served with it under its relative
+#: address. The font is Figtree (SIL Open Font License, FIGTREE-LICENSE.txt):
+#: from the tool's own address, so no other website learns who opened a page.
+COMPANIONS = {"backoffice-menu.css": ("figtree-latin.woff2", "figtree-latin-ext.woff2")}
 _RELEASE = re.compile(r"^v\d+\.\d+\.\d+$")
-_MEDIA = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}
+_MEDIA = {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
+          ".woff2": "font/woff2"}
 
 
 def release_name(masters: Optional[Path] = None) -> str:
@@ -78,7 +83,7 @@ class CommonAssets:
     def __init__(self, served: list[str], masters: Optional[Path] = None):
         self.masters = Path(masters or shared_assets.MASTERS).resolve()
         self.release = release_name(self.masters)
-        self.served = set(served)
+        self.served = set(served) | {c for a in served for c in COMPANIONS.get(a, ())}
         #: "/static/js/passkeys.js" -> "passkeys.js"
         self.by_copy_path = {"/" + shared_assets.ASSETS[a]: a for a in served}
 

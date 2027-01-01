@@ -1,0 +1,29 @@
+{# The subpages behind an entry of the backoffice's menu (owner, 1 January
+   2027). Each call stands right after its entry's <a>; backoffice-menu.js
+   opens it. The words of the five tabs are EDUCATOR-VOCABULARY.md's.
+   Use: {% import "account_kit/menu.html" as menu %}
+        <a href="/backoffice/dashboard" data-icon="dashboard">Dashboard</a>{{ menu.sessions() }}
+        <a href="/backoffice/materials" data-icon="material">Educator material</a>{{ menu.material(["overview", "run"]) }} #}
+{% set TABS = {
+  "overview": ("Overview", "What it teaches, time, group size"),
+  "try": ("Try it out", "See it as a participant does"),
+  "prepare": ("Prepare", "What to have ready beforehand"),
+  "run": ("Run", "Before, in and after the session"),
+  "debrief": ("Debrief", "What to discuss at the end")} %}
+
+{% macro sub(head, items) -%}
+<span class="bo-nav__sub"><span class="bo-nav__subhead">{{ head }}</span>
+  {%- for href, label, line in items %}<a href="{{ href }}">{{ label }}<small>{{ line }}</small></a>{% endfor -%}
+</span>
+{%- endmacro %}
+
+{% macro sessions(new=True, archive=True) -%}
+{%- set archived = ("/backoffice/dashboard?archived=1", "Archived sessions", "Put away, nothing deleted") -%}
+{{ sub("Dashboard", ([("/backoffice/sessions/new", "New session", "Set one up and get its code")] if new else []) + ([archived] if archive else [])) }}
+{%- endmacro %}
+
+{% macro material(names) -%}
+{%- set items = namespace(all=[]) -%}
+{%- for n in names %}{% set items.all = items.all + [("/backoffice/materials?tab=" ~ n, TABS[n][0], TABS[n][1])] %}{% endfor -%}
+{{ sub("Educator material", items.all) }}
+{%- endmacro %}

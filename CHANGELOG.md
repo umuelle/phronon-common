@@ -5,6 +5,25 @@ each tool's CI: `phronon_common @ git+…@vX.Y.Z`), so a change here only reache
 tool when its pin is deliberately bumped — never implicitly on the next restart.
 
 
+## 1.136.0 — 1 January 2027
+
+**A pop-out menu on the left, and one modern look for every backoffice**
+(owner, 1 January 2027: design I of the Design canvas).
+
+- New masters `backoffice-menu.css` and `backoffice-menu.js`, and the template
+  `account_templates/menu.html`. A nav with the class `bo-nav--rail` becomes a
+  narrow rail with icons. An entry shows its subpages when the mouse rests on it
+  for a moment or the right arrow key is pressed. A button keeps the menu open;
+  the browser remembers that under `bo-menu-open`. Below 721 pixels and in
+  print the bar at the top stays as it was.
+- An open session dated today stands above the list with its code in large type.
+  Row actions other than the main one are behind a "More actions" button.
+- The typeface is Figtree (SIL Open Font License). `common_assets.py` serves its
+  two files beside the sheet (`COMPANIONS`), from the tool's own address. No page
+  asks a font service.
+- A nav without the class looks as before, so a tool can stay on the old bar.
+- Tests: `tests/test_backoffice_menu.py`.
+
 ## 1.135.0 — 27 December 2026
 
 **`drawBarsAndLine`: a right axis with a fixed top** (owner, 27 December 2026).

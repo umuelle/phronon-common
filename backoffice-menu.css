@@ -1,0 +1,258 @@
+/* The backoffice's pop-out menu and its look (owner, 1 January 2027: direction I).
+ *
+ * Master: phronon_common/backoffice-menu.css, loaded LAST in every backoffice
+ * base, after backoffice-nav.css and backoffice-core.css. Everything here
+ * applies only to a page whose bar carries `bo-nav--rail`, so a page without
+ * it keeps the bar at the top, and a release of this package changes nothing
+ * in a tool that has not been switched.
+ *
+ * From 721px the bar stands at the left: an icon and a word per entry. Resting
+ * the mouse on an entry opens its subpages (backoffice-menu.js); a click goes
+ * to the page itself. Below 721px, and on paper, the bar of backoffice-nav.css
+ * stays as it is. Navy is an educator, dark red an administrator: here the
+ * whole frame has the colour.
+ *
+ * THE FONT IS OURS TO SERVE. Figtree comes from the tool's own address, out of
+ * the release folder beside this sheet (common_assets.COMPANIONS). No page may
+ * ask another website for a font: that would hand the visitor's address to it. */
+
+@font-face {
+  font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: swap;
+  src: url("figtree-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Figtree"; font-style: normal; font-weight: 300 900; font-display: swap;
+  src: url("figtree-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root { --font: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif; }
+html body { font-family: var(--font); }
+
+/* ── Entries with subpages: hidden until the script opens one ───────────── */
+.bo-nav__sub { display: none; }
+.bo-nav__me, .bo-nav__pin { display: none; }
+
+@media screen and (min-width: 721px) {
+  :root:has(.bo-nav--rail) {
+    --bo-rail: 92px;
+    --bo-frame: var(--bo-nav-bg, #0F1B2D);
+    background: var(--bo-frame);
+    scroll-padding-top: 12px;
+  }
+  :root:has(.bo-nav--rail.bo-nav--admin) { --bo-frame: var(--bo-nav-bg-admin, #7b1d1d); }
+  :root.bo-menu-open:has(.bo-nav--rail) { --bo-rail: 250px; }
+
+  /* The page is a light sheet inside the frame. */
+  :root:has(.bo-nav--rail) body {
+    margin: 10px 10px 10px var(--bo-rail);
+    min-height: calc(100dvh - 20px);
+    border-radius: 22px;
+    background: var(--bo-bg, #f5f6f8);
+  }
+  :root:has(.bo-nav--rail) .bo-layout { background: transparent; }
+  :root:has(.bo-nav--rail) .bo-content { padding: 2.1rem 2.5rem 1.75rem; }
+
+  .bo-nav.bo-nav--rail {
+    position: fixed; inset: 0 auto 0 0; z-index: 100;
+    width: var(--bo-rail); min-height: 0; box-sizing: border-box;
+    flex-flow: column nowrap; align-items: stretch; gap: 0;
+    padding: 16px 8px 12px; overflow-y: auto; scrollbar-width: none;
+    background: var(--bo-frame);
+  }
+  .bo-nav--rail .bo-nav__brand {
+    flex-direction: column; justify-content: center; gap: .35rem; min-height: 0;
+    font-size: .75rem; line-height: 1.2; text-align: center; white-space: normal;
+    padding: .2rem 0; border-radius: 12px;
+  }
+  .bo-nav--rail .bo-nav__mark { height: 34px; max-width: 60px; object-fit: contain; }
+
+  .bo-nav--rail .bo-nav__links {
+    flex: 0 0 auto; flex-flow: column nowrap; align-items: stretch; gap: 6px;
+    padding: 0; margin: 22px 0 0;
+  }
+  .bo-nav--rail .bo-nav__links > a,
+  .bo-nav--rail .bo-nav__me,
+  .bo-nav--rail .bo-nav__pin {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    box-sizing: border-box; width: 100%; min-height: 64px; padding: 7px 3px; margin: 0;
+    border: 0; border-radius: 14px; background: none; cursor: pointer;
+    color: rgba(255, 255, 255, .85); font: 600 .8rem/1.15 var(--font);
+    text-align: center; text-decoration: none; white-space: normal;
+    transition: background .15s, color .15s;
+  }
+  .bo-nav--rail .bo-nav__links > a:hover,
+  .bo-nav--rail .bo-nav__links > a.is-open,
+  .bo-nav--rail .bo-nav__me:hover,
+  .bo-nav--rail .bo-nav__me.is-open,
+  .bo-nav--rail .bo-nav__pin:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+  .bo-nav--rail .bo-nav__links > a.active { background: #fff; color: #0F1B2D; }
+  .bo-nav--rail a:focus-visible,
+  .bo-nav--rail button:focus-visible { outline: 2px solid #8fb7f5; outline-offset: 2px; }
+
+  /* Icons: a shape filled with the text's colour, so they follow every state. */
+  .bo-nav--rail [data-icon]::before {
+    content: ""; flex: 0 0 auto; width: 22px; height: 22px; background: currentColor;
+    -webkit-mask: var(--icon) center / contain no-repeat; mask: var(--icon) center / contain no-repeat;
+  }
+  .bo-nav--rail [data-icon="dashboard"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3.5' y='3.5' width='7' height='9' rx='1.8'/%3E%3Crect x='13.5' y='3.5' width='7' height='5' rx='1.8'/%3E%3Crect x='13.5' y='11.5' width='7' height='9' rx='1.8'/%3E%3Crect x='3.5' y='15.5' width='7' height='5' rx='1.8'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="material"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6.5C10 5 7 4.5 3.5 4.5v14c3.5 0 6.500 .5 8.500 2 2-1.500 5-2 8.500-2v-14C17 4.500 14 5 12 6.500zM12 6.500v14'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="users"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='9' cy='8' r='3.700'/%3E%3Cpath d='M2.500 20c0-3.600 2.900-6 6.500-6s6.500 2.400 6.500 6M15.500 4.600a3.700 3.700 0 0 1 0 6.800M18 14.600c2.100 .8 3.500 2.700 3.500 5.400'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="account"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4.500 20.500c0-4 3.300-6.500 7.500-6.500s7.500 2.500 7.500 6.500'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="new"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.500'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="items"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M9 6h11.500M9 12h11.500M9 18h11.500M4 6h.01M4 12h.01M4 18h.01'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="templates"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='8' y='8' width='12.500' height='12.500' rx='2.500'/%3E%3Cpath d='M16 8V6a2.500 2.500 0 0 0-2.500-2.500H6A2.500 2.500 0 0 0 3.500 6v7.500A2.500 2.500 0 0 0 6 16h2'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="modules"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M12 3.500l8.500 4.500-8.500 4.500L3.500 8zM3.500 12l8.500 4.500 8.500-4.500M3.500 16l8.500 4.500 8.500-4.500'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="data"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Cellipse cx='12' cy='6' rx='7.500' ry='2.800'/%3E%3Cpath d='M4.500 6v12c0 1.600 3.400 2.800 7.500 2.800s7.500-1.200 7.500-2.800V6M4.500 12c0 1.600 3.400 2.800 7.500 2.800s7.500-1.200 7.500-2.800'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="posts"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 3.500H7A2 2 0 0 0 5 5.500v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.500zM14 3.500v5h5M8.500 13h7M8.500 16.500h5'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="mail"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='18' height='14' rx='2.500'/%3E%3Cpath d='M3.500 7.500L12 13l8.500-5.500'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="questions"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.500'/%3E%3Cpath d='M9.500 9.500a2.500 2.500 0 1 1 3.700 2.200c-.8 .4-1.200 .9-1.200 1.800M12 16.500h.01'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="usage"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round'%3E%3Cpath d='M4 20.500h16M6.500 17v-5M12 17V5M17.500 17V9'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="ai"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M11 4l1.900 5.100L18 11l-5.100 1.900L11 18l-1.900-5.100L4 11l5.100-1.900zM18.500 15.500l.8 2.200 2.200 .8-2.200 .8-.8 2.200-.8-2.200-2.200-.8 2.200-.8z'/%3E%3C/svg%3E"); }
+  .bo-nav--rail [data-icon="pin"] { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8'%3E%3Crect x='3.500' y='4.500' width='17' height='15' rx='3'/%3E%3Cpath d='M9.500 4.500v15'/%3E%3C/svg%3E"); }
+
+  .bo-nav--rail .bo-nav__pin { margin-top: auto; min-height: 44px; }
+  .bo-nav--rail .bo-nav__me { flex: 0 0 auto; }
+
+  /* ── The panel beside an entry ──────────────────────────────────────── */
+  .bo-nav--rail .bo-nav__sub.is-open,
+  .bo-nav--rail .bo-nav__user.is-open {
+    display: block; position: fixed; left: calc(var(--bo-rail) + 2px); z-index: 120;
+    width: 292px; box-sizing: border-box; padding: 10px; margin: 0;
+    max-height: calc(100dvh - 24px); overflow-y: auto;
+    background: #fff; color: #16202e; border-radius: 18px;
+    box-shadow: 0 0 0 1px rgba(15, 27, 45, .08), 0 28px 60px -16px rgba(15, 27, 45, .45);
+  }
+  .bo-nav--rail .bo-nav__subhead,
+  .bo-nav--rail .bo-nav__user .bo-nav__name {
+    display: block; max-width: none; padding: 6px 12px 8px;
+    color: #5b6470; font: 600 .87rem/1.35 var(--font);
+  }
+  .bo-nav--rail .bo-nav__sub a,
+  .bo-nav--rail .bo-nav__user a,
+  .bo-nav--rail .bo-nav__user button {
+    display: block; box-sizing: border-box; width: 100%; padding: 9px 12px; border-radius: 11px;
+    color: #16202e; font: 600 1rem/1.35 var(--font); text-align: left; text-decoration: none; white-space: normal;
+  }
+  .bo-nav--rail .bo-nav__sub a:hover,
+  .bo-nav--rail .bo-nav__user a:hover,
+  .bo-nav--rail .bo-nav__user button:hover { background: #eef2f8; color: #000; }
+  .bo-nav--rail .bo-nav__sub small { display: block; color: #5b6470; font-size: .87rem; font-weight: 400; }
+  .bo-nav--rail .bo-nav__user { display: none; }
+  .bo-nav--rail .bo-nav__user form { display: block; }
+
+  /* ── The menu kept open: every subpage in view ──────────────────────── */
+  .bo-menu-open .bo-nav.bo-nav--rail { padding: 16px 14px 12px; }
+  .bo-menu-open .bo-nav--rail .bo-nav__brand { flex-direction: row; justify-content: flex-start; gap: .7rem; padding: .2rem .5rem; font-size: 1.05rem; text-align: left; }
+  .bo-menu-open .bo-nav--rail .bo-nav__links > a,
+  .bo-menu-open .bo-nav--rail .bo-nav__me,
+  .bo-menu-open .bo-nav--rail .bo-nav__pin {
+    flex-direction: row; justify-content: flex-start; gap: 11px; min-height: 44px; padding: 8px 12px; font-size: 1rem; text-align: left;
+  }
+  .bo-menu-open .bo-nav--rail .bo-nav__links .bo-nav__sub,
+  .bo-menu-open .bo-nav--rail .bo-nav__links .bo-nav__sub.is-open {
+    display: block; position: static; width: auto; max-height: none; margin: 0 0 4px 22px; padding: 0 0 0 10px;
+    background: none; box-shadow: none; border-radius: 0; border-left: 1px solid rgba(255, 255, 255, .22);
+  }
+  .bo-menu-open .bo-nav--rail .bo-nav__links .bo-nav__subhead,
+  .bo-menu-open .bo-nav--rail .bo-nav__links .bo-nav__sub small { display: none; }
+  .bo-menu-open .bo-nav--rail .bo-nav__links .bo-nav__sub a { padding: 7px 11px; color: rgba(255, 255, 255, .85); font-size: .95rem; font-weight: 500; }
+  .bo-menu-open .bo-nav--rail .bo-nav__links .bo-nav__sub a:hover { background: rgba(255, 255, 255, .12); color: #fff; }
+
+  /* A line that stays in view (play-through) has no bar above it any more. */
+  :root:has(.bo-nav--rail) [class*="-walk__bar"] { top: 0; }
+
+  /* ── The look of the page itself ────────────────────────────────────── */
+  :root:has(.bo-nav--rail) .ph-footer { border-radius: 0 0 22px 22px; }
+}
+
+/* Without JavaScript nothing can open a panel: the account's links stay in view. */
+@media (scripting: none) and (min-width: 721px) {
+  .bo-nav--rail .bo-nav__user { display: block; margin: auto 0 0; }
+  .bo-nav--rail .bo-nav__user a, .bo-nav--rail .bo-nav__user button { color: #fff; font-size: .8rem; padding: 6px 2px; text-align: center; }
+  .bo-nav--rail .bo-nav__user .bo-nav__name { display: none; }
+}
+
+:root:has(.bo-nav--rail) {
+  --radius-sm: 11px;
+  --radius: 16px;
+  --radius-lg: 20px;
+  --bo-bg: #f6f7f9;
+  --shadow-card: 0 0 0 1px rgba(15, 27, 45, .06), 0 1px 2px rgba(15, 27, 45, .04);
+}
+:root:has(.bo-nav--rail) .bo-page-header h1 { font-size: 2.2rem; letter-spacing: -.025em; line-height: 1.15; }
+:root:has(.bo-nav--rail) .bo-session-title { font-size: 2rem; letter-spacing: -.025em; }
+:root:has(.bo-nav--rail) .bo-content .btn:not(.btn-sm):not(.btn-link) { min-height: 42px; }
+:root:has(.bo-nav--rail) .bo-content .btn-secondary:not(.btn-sm) { background: var(--bo-surface); }
+:root:has(.bo-nav--rail) .bulk-bar .btn-secondary { background: transparent; }
+
+/* A link in a sentence has the action colour; the browser's blue is nobody's choice. */
+:root:has(.bo-nav--rail) .bo-content p a:not([class]) { color: var(--bo-accent); font-weight: 600; }
+:root:has(.bo-nav--rail) .table-controls { margin: 1.1rem 0 1rem; }
+:root:has(.bo-nav--rail) .table-pagination { margin: .9rem 0 1.25rem; }
+
+/* A table is a white card with air around it. */
+:root:has(.bo-nav--rail) .bo-table-wrap {
+  background: var(--bo-surface); border-radius: 18px; box-shadow: var(--shadow-card); padding: .9rem 1rem .5rem;
+}
+:root:has(.bo-nav--rail) .bo-table-wrap .bo-table { box-shadow: none; border-radius: 0; font-size: .95rem; }
+:root:has(.bo-nav--rail) .bo-content input.table-search { min-height: 42px; padding: 0 .9rem; border: 1px solid var(--bo-border); border-radius: 11px; background: var(--bo-surface); }
+:root:has(.bo-nav--rail) .bo-content input.table-search:focus-visible { outline: 2px solid var(--bo-accent); outline-offset: 1px; }
+
+:root:has(.bo-nav--rail) .bo-table-wrap .bo-table th { text-align: left; padding: .55rem .75rem .7rem; }
+:root:has(.bo-nav--rail) .bo-table-wrap .bo-table td { padding: .8rem .75rem; }
+:root:has(.bo-nav--rail) .bo-table-wrap .bo-table th.col-actions,
+:root:has(.bo-nav--rail) .bo-table-wrap .bo-table td.col-actions { text-align: right; white-space: nowrap; min-width: 0; width: 1%; }
+:root:has(.bo-nav--rail) .bo-table .row-actions { min-width: 0; flex-wrap: nowrap; justify-content: flex-end; }
+.bo-table .bo-date { white-space: nowrap; }
+.state-badge--open, .state-badge--closed { text-transform: capitalize; }
+
+/* Tabs: one grey strip, the open tab a white piece of it. */
+:root:has(.bo-nav--rail) .tabs-row { border-bottom: 0; align-items: center; }
+:root:has(.bo-nav--rail) .tabs__nav { gap: 4px; padding: 4px; border: 0; border-radius: 14px; background: #e6eaef; }
+:root:has(.bo-nav--rail) .tabs__nav .tabs__tab { margin: 0; padding: .6rem 1rem; border: 0; border-radius: 10px; color: #4a5563; font-weight: 600; }
+:root:has(.bo-nav--rail) .tabs__nav .tabs__tab.active { background: #fff; color: #16202e; box-shadow: 0 1px 2px rgba(15, 27, 45, .12); }
+:root:has(.bo-nav--rail) .tabs-row__actions,
+:root:has(.bo-nav--rail) .tabs-row .results-actions { padding-bottom: 0; }
+
+/* ── A row's further actions behind "⋯" (backoffice-menu.js) ────────────── */
+.bo-more { position: relative; display: inline-flex; }
+.bo-more__button {
+  display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: 10px; background: none; color: var(--bo-muted); cursor: pointer; font: 700 1.2rem/1 var(--font);
+}
+.bo-more__button:hover, .bo-more__button[aria-expanded="true"] { background: #e9edf2; color: var(--bo-text); }
+.bo-more__button:focus-visible { outline: 2px solid var(--bo-accent); outline-offset: 2px; }
+.bo-more__menu {
+  position: fixed; z-index: 90; min-width: 170px; padding: 6px; border-radius: 14px; background: #fff;
+  box-shadow: 0 0 0 1px rgba(15, 27, 45, .08), 0 20px 44px -12px rgba(15, 27, 45, .4);
+}
+.bo-more__menu[hidden] { display: none; }
+.bo-table .bo-more__menu form, .bo-table .bo-more__menu .bo-inline-form { display: block; margin: 0; }
+.bo-table td.col-actions .bo-more__menu .btn {
+  display: flex; justify-content: flex-start; width: 100%; margin: 0; padding: .7rem .75rem; border-radius: 9px; font-size: .95rem; color: var(--bo-text);
+}
+.bo-table td.col-actions .bo-more__menu .btn-danger { color: var(--bo-danger); }
+
+/* How many of those who joined have submitted: the number and a bar. */
+.bo-share { display: inline-block; min-width: 6.5rem; text-align: left; }
+.bo-share progress { display: block; width: 100%; height: 5px; margin-top: 5px; border: 0; border-radius: 3px; overflow: hidden; background: #e6eaef; -webkit-appearance: none; appearance: none; }
+.bo-share progress::-webkit-progress-bar { background: #e6eaef; }
+.bo-share progress::-webkit-progress-value { background: var(--bo-accent); border-radius: 3px; }
+.bo-share progress::-moz-progress-bar { background: var(--bo-accent); border-radius: 3px; }
+
+/* ── Today's session above the list (backoffice-menu.js, today()) ───────── */
+.bo-today {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2.2rem; margin: 1rem 0 1.5rem; padding: 1.5rem 1.7rem;
+  background: var(--bo-surface); border-radius: 18px; box-shadow: var(--shadow-card);
+}
+.bo-today__main { flex: 1 1 18rem; min-width: 0; }
+.bo-today__head { margin: 0 0 .3rem; color: var(--bo-accent); font-size: .93rem; font-weight: 700; }
+.bo-today__name { margin: 0; font-size: 1.45rem; font-weight: 700; letter-spacing: -.015em; line-height: 1.25; }
+.bo-today__name a { color: inherit; text-decoration: none; }
+.bo-today__name a:hover { text-decoration: underline; }
+.bo-today__state { margin-top: .5rem; color: var(--bo-muted); }
+.bo-today__code { color: var(--bo-text); text-align: center; text-decoration: none; }
+.bo-today__code b { display: block; font: 700 1.9rem/1.2 ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: .1em; overflow-wrap: anywhere; }
+.bo-today__code span { color: var(--bo-accent); font-size: .93rem; font-weight: 600; }
